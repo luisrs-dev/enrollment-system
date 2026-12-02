@@ -1,0 +1,244 @@
+import 'reflect-metadata';
+import {BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post, Req, Res, UnauthorizedException} from '@nestjs/common';
+import {NestFactory} from '@nestjs/core';
+import {NestExpressApplication} from '@nestjs/platform-express';
+import {randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash} from 'node:crypto';
+import {existsSync, mkdirSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {Request, Response} from 'express';
+import {z} from 'zod';
+import {Application, benefits, caregiver, Enrollment, family, Field, health, housing, meal, Role, statuses, student, User} from '../shared/enrollment';
+import {makePdf} from './pdf';
+
+const localDate = () => new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Santiago'}).format(new Date());
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
+  const parsed = new Date(value);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+});
+function validRut(value: string) {
+  const rut = value.replace(/[.\s-]/g, '').toUpperCase();
+  if (!/^\d{1,8}[\dK]$/.test(rut) || Number(rut.slice(0, -1)) === 0) return false;
+  const sum = [...rut.slice(0, -1)].reverse().reduce((total, digit, i) => total + Number(digit) * (2 + i % 6), 0);
+  return rut.at(-1) === '0123456789K'[(11 - sum % 11) % 11];
+}
+function fields(definitions: Field[]) {
+  return z.object(Object.fromEntries(definitions.map(field => {
+    let value: z.ZodType<string> = z.string().trim().min(1).max(field.type === 'textarea' ? 350 : 120);
+    if (field.options) value = value.refine(input => field.options!.includes(input));
+    if (field.key === 'rut') value = value.refine(validRut);
+    if (field.type === 'date') value = date.refine(input => input <= localDate());
+    if (field.type === 'number') value = value.refine(input => /^\d{1,12}$/.test(input));
+    return [field.key, field.required ? value : z.union([z.literal(''), value]).default('')];
+  })));
+}
+const application = z.object({
+  year: z.number().int().min(2000).max(2100),
+  caregiver: fields(caregiver), family: z.array(fields(family)).max(2).refine(
+    parents => new Set(parents.map(parent => parent.role)).size === parents.length,
+    {message: 'Ingresa una ficha por cada progenitor.'}),
+  housing: fields(housing), benefits: fields(benefits),
+  students: z.array(fields([...student, ...health])).min(1).max(12),
+  meal: fields(meal), acknowledged: z.literal(true),
+});
+const account = z.object({
+  name: z.string().trim().min(1).max(120),
+  email: z.string().trim().email().max(254).transform(value => value.toLowerCase()),
+  role: z.enum(['admin', 'staff']),
+  active: z.boolean(),
+  password: z.string().min(12).max(128),
+});
+function validate<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, body: unknown): T {
+  const result = schema.safeParse(body);
+  if (!result.success) throw new BadRequestException(result.error.issues.map(issue => issue.path.join('.') || 'Datos incompletos o inválidos'));
+  return result.data;
+}
+function hashPassword(password: string, salt = randomBytes(16).toString('hex')) {
+  return salt + ':' + scryptSync(password, salt, 64).toString('hex');
+}
+const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
+const cookie = {httpOnly: true, sameSite: 'strict' as const, secure: process.env.NODE_ENV === 'production', path: '/api'};
+type AccountRow = Omit<User, 'active'> & {active: number; password: string};
+const publicUser = ({password, active, ...user}: AccountRow): User => ({...user, active: Boolean(active)});
+
+@Injectable()
+class Store {
+  readonly db: DatabaseSync;
+  readonly dummy = hashPassword(randomUUID());
+  constructor() {
+    const dir = resolve(process.env.DATA_DIR || 'data');
+    mkdirSync(dir, {recursive: true, mode: 0o700});
+    this.db = new DatabaseSync(resolve(dir, 'enrollments.sqlite'));
+    this.db.exec(`
+      PRAGMA journal_mode = WAL;
+      PRAGMA foreign_keys = ON;
+      CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT, email TEXT UNIQUE, role TEXT, active INTEGER, password TEXT);
+      CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id), expires INTEGER);
+      CREATE TABLE IF NOT EXISTS enrollments (id TEXT PRIMARY KEY, submitted_at TEXT, enrollment_date TEXT, status TEXT, application TEXT);
+    `);
+    if (!this.db.prepare("SELECT id FROM users WHERE role = 'admin' AND active = 1").get()) {
+      const admin = validate(account, {
+        name: 'Administrador', email: process.env.ADMIN_EMAIL,
+        password: process.env.ADMIN_PASSWORD, role: 'admin', active: true,
+      });
+      this.db.prepare('INSERT INTO users VALUES (?, ?, ?, ?, 1, ?)').run(randomUUID(), admin.name, admin.email, admin.role, hashPassword(admin.password));
+    }
+  }
+  session(req: Request, res?: Response) {
+    const token = req.headers.cookie?.match(/(?:^|;\s*)enrollment_session=([a-f0-9]{64})(?:;|$)/)?.[1];
+    if (!token) return;
+    if (res) {
+      this.db.prepare('DELETE FROM sessions WHERE token = ?').run(tokenHash(token));
+      res.clearCookie('enrollment_session', cookie);
+      return;
+    }
+    const row = this.db.prepare('SELECT u.* FROM sessions s JOIN users u ON s.user_id = u.id WHERE s.token = ? AND s.expires > ? AND u.active = 1')
+      .get(tokenHash(token), Date.now()) as AccountRow | undefined;
+    return row && publicUser(row);
+  }
+  require(req: Request, role?: Role) {
+    const user = this.session(req);
+    if (!user) throw new UnauthorizedException('Inicia sesión para continuar.');
+    if (role && user.role !== role) throw new ForbiddenException('Se requiere una cuenta de administrador.');
+    return user;
+  }
+  getEnrollment(id: string): Enrollment {
+    const row = this.db.prepare('SELECT * FROM enrollments WHERE id = ?').get(id);
+    if (!row) throw new NotFoundException('Solicitud no encontrada.');
+    return {...JSON.parse(String(row.application)), id, submittedAt: row.submitted_at, enrollmentDate: row.enrollment_date, status: row.status};
+  }
+}
+
+@Controller('api')
+class Api {
+  private readonly loginAttempts = new Map<string, {count: number; until: number}>();
+  constructor(private readonly store: Store) {}
+  @Post('login')
+  @HttpCode(200)
+  login(@Body() body: unknown, @Req() req: Request, @Res({passthrough: true}) res: Response) {
+    const input = validate(account.pick({email: true}).extend({password: z.string().max(128)}), body);
+    const now = Date.now();
+    for (const [key, entry] of this.loginAttempts) if (entry.until <= now) this.loginAttempts.delete(key);
+    const key = req.ip || 'unknown';
+    const attempt = this.loginAttempts.get(key) || {count: 0, until: now + 300_000};
+    if (attempt.count >= 10) throw new UnauthorizedException('Demasiados intentos. Vuelve a intentar en cinco minutos.');
+    const row = this.store.db.prepare('SELECT * FROM users WHERE email = ?').get(input.email) as AccountRow | undefined;
+    const expected = row?.password || this.store.dummy;
+    const candidate = hashPassword(input.password, expected.split(':')[0]);
+    if (!timingSafeEqual(Buffer.from(candidate), Buffer.from(expected)) || !row?.active) {
+      attempt.count++;
+      this.loginAttempts.set(key, attempt);
+      throw new UnauthorizedException('Correo o contraseña incorrectos.');
+    }
+    this.loginAttempts.delete(key);
+    this.store.session(req, res);
+    this.store.db.prepare('DELETE FROM sessions WHERE expires <= ?').run(now);
+    const token = randomBytes(32).toString('hex');
+    const maxAge = 8 * 60 * 60 * 1000;
+    this.store.db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').run(tokenHash(token), row.id, now + maxAge);
+    res.cookie('enrollment_session', token, {...cookie, maxAge});
+    return publicUser(row);
+  }
+  @Post('logout')
+  @HttpCode(204)
+  logout(@Req() req: Request, @Res({passthrough: true}) res: Response) { this.store.session(req, res); }
+  @Get('me')
+  me(@Req() req: Request) { return this.store.require(req); }
+
+  @Post('enrollments')
+  submit(@Body() body: unknown) {
+    const input: Application = validate(application, body);
+    const id = randomUUID();
+    this.store.db.prepare("INSERT INTO enrollments VALUES (?, ?, '', 'Pendiente', ?)").run(id, new Date().toISOString(), JSON.stringify(input));
+    return {id};
+  }
+  @Get('enrollments')
+  list(@Req() req: Request) {
+    this.store.require(req);
+    return this.store.db.prepare('SELECT id FROM enrollments ORDER BY submitted_at DESC').all().map(row => {
+      const item = this.store.getEnrollment(String(row.id));
+      return {id: item.id, year: item.year, submittedAt: item.submittedAt, status: item.status,
+        caregiver: item.caregiver.name, students: item.students.map(({name, rut, grade}) => ({name, rut, grade}))};
+    });
+  }
+  @Get('enrollments/:id')
+  detail(@Req() req: Request, @Param('id') id: string) {
+    this.store.require(req);
+    return this.store.getEnrollment(id);
+  }
+  @Patch('enrollments/:id')
+  review(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
+    this.store.require(req);
+    this.store.getEnrollment(id);
+    const input = validate(z.object({status: z.enum(statuses), enrollmentDate: z.union([date, z.literal('')])}).refine(
+      value => value.status !== 'Matriculada' || Boolean(value.enrollmentDate), {path: ['enrollmentDate']}), body);
+    this.store.db.prepare('UPDATE enrollments SET status = ?, enrollment_date = ? WHERE id = ?').run(input.status, input.enrollmentDate, id);
+    return this.store.getEnrollment(id);
+  }
+  @Get('enrollments/:id/pdf')
+  pdf(@Req() req: Request, @Param('id') id: string, @Res() res: Response) {
+    this.store.require(req);
+    const document = makePdf(this.store.getEnrollment(id));
+    res.type('application/pdf').attachment('matricula-' + id + '.pdf');
+    document.on('error', () => res.destroy());
+    document.pipe(res);
+    document.end();
+  }
+  @Get('users')
+  users(@Req() req: Request) {
+    this.store.require(req, 'admin');
+    return (this.store.db.prepare('SELECT * FROM users ORDER BY name').all() as unknown as AccountRow[]).map(publicUser);
+  }
+  @Post('users')
+  createUser(@Req() req: Request, @Body() body: unknown) {
+    this.store.require(req, 'admin');
+    const input = validate(account, body);
+    const id = randomUUID();
+    if (this.store.db.prepare('SELECT id FROM users WHERE email = ?').get(input.email)) throw new ConflictException('El correo ya está registrado.');
+    this.store.db.prepare('INSERT INTO users VALUES (?, ?, ?, ?, ?, ?)').run(id, input.name, input.email, input.role, Number(input.active), hashPassword(input.password));
+    return {id};
+  }
+  @Patch('users/:id')
+  updateUser(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
+    const actor = this.store.require(req, 'admin');
+    const current = this.store.db.prepare('SELECT * FROM users WHERE id = ?').get(id) as AccountRow | undefined;
+    if (!current) throw new NotFoundException('Usuario no encontrado.');
+    const input = validate(account.extend({password: z.union([account.shape.password, z.literal('')]).optional()}), body);
+    if (actor.id === id && (!input.active || input.role !== 'admin')) throw new BadRequestException('Tu cuenta debe conservar el acceso de administrador.');
+    if (this.store.db.prepare('SELECT id FROM users WHERE email = ? AND id <> ?').get(input.email, id)) throw new ConflictException('El correo ya está registrado.');
+    const password = input.password ? hashPassword(input.password) : current.password;
+    const db = this.store.db;
+    db.exec('BEGIN');
+    try {
+      db.prepare('UPDATE users SET name = ?, email = ?, role = ?, active = ?, password = ? WHERE id = ?').run(input.name, input.email, input.role, Number(input.active), password, id);
+      if (!input.active || input.password || input.role !== current.role || input.email !== current.email) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+    return {id};
+  }
+}
+
+@Module({controllers: [Api], providers: [Store]})
+class AppModule {}
+async function bootstrap() {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  app.use('/api', (req: Request, res: Response, next: () => void) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (['POST', 'PATCH'].includes(req.method) && (req.get('sec-fetch-site') === 'cross-site' || !req.is('application/json'))) {
+      res.status(403).json({message: 'La solicitud debe usar JSON desde el mismo sitio.'});
+      return;
+    }
+    next();
+  });
+  const web = resolve('dist/web/browser');
+  if (existsSync(web)) {
+    app.useStaticAssets(web);
+    const express = app.getHttpAdapter().getInstance();
+    express.get(/^\/(?!api(?:\/|$)).+$/, (_req: Request, res: Response) => res.sendFile(resolve(web, 'index.html')));
+  }
+  await app.listen(Number(process.env.PORT || 3000), process.env.HOST || '127.0.0.1');
+}
+void bootstrap();

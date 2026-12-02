@@ -1,0 +1,256 @@
+import {Component, inject, input, OnInit} from '@angular/core';
+import {bootstrapApplication} from '@angular/platform-browser';
+import {FormsModule} from '@angular/forms';
+import {provideHttpClient, HttpClient, HttpErrorResponse} from '@angular/common/http';
+import {DatePipe} from '@angular/common';
+import {provideRouter, Router, RouterLink, RouterOutlet} from '@angular/router';
+import {firstValueFrom} from 'rxjs';
+import {
+  Application, benefits, caregiver, Enrollment, family, Field, health, housing,
+  meal, mealCommitments, parentRoles, recordsNotice, Role, Status, statuses, student, User, Values,
+} from '../../shared/enrollment';
+
+function message(error: unknown) {
+  if (!(error instanceof HttpErrorResponse)) return 'No se pudo completar la acción.';
+  const detail = error.error?.message;
+  return Array.isArray(detail) ? 'Revisa estos campos: ' + detail.join(', ') :
+    typeof detail === 'string' ? detail : 'No se pudo conectar con el servidor.';
+}
+
+@Component({
+  selector: 'app-fields', imports: [FormsModule],
+  template: `
+    <div class="fields">
+      @for (field of fields(); track field.key) {
+        <label [class.wide]="field.type === 'textarea'">
+          <span>{{field.label}}{{!readonly() && field.required ? ' *' : ''}}</span>
+          @if (readonly()) {
+            <strong>{{values()[field.key] || '—'}}</strong>
+          } @else if (field.options) {
+            <select [(ngModel)]="values()[field.key]" [required]="!!field.required">
+              <option value="">Selecciona</option>
+              @for (option of field.options; track option) { <option [value]="option">{{option}}</option> }
+            </select>
+          } @else if (field.type === 'textarea') {
+            <textarea [(ngModel)]="values()[field.key]" [required]="!!field.required" maxlength="350" rows="3"></textarea>
+          } @else {
+            <input [type]="field.type === 'number' ? 'text' : field.type || 'text'"
+              [attr.inputmode]="field.type === 'number' ? 'numeric' : null"
+              [attr.pattern]="field.type === 'number' ? '[0-9]{1,12}' : null"
+              [attr.placeholder]="field.key === 'rut' ? '12.345.678-5' : null"
+              [attr.maxlength]="field.type === 'number' ? 12 : 120"
+              [(ngModel)]="values()[field.key]" [required]="!!field.required">
+          }
+        </label>
+      }
+    </div>
+  `,
+})
+class FieldsComponent {
+  fields = input.required<Field[]>();
+  values = input.required<Values>();
+  readonly = input(false);
+}
+
+const definitions = {caregiver, family, housing, benefits, student, health, meal};
+const freshStudent = () => Object.fromEntries([...student, ...health].map(field => [field.key, '']));
+@Component({
+  imports: [FieldsComponent, FormsModule],
+  templateUrl: './form.html',
+})
+class EnrollmentForm {
+  private http = inject(HttpClient);
+  readonly fields = definitions;
+  readonly commitments = mealCommitments;
+  readonly parentFields = family.filter(field => field.key !== 'role').map(field => ({...field, required: false}));
+  readonly parents: Values[] = parentRoles.map(role => ({role}));
+  readonly notice = recordsNotice;
+  data: Application = {
+    year: new Date().getFullYear(), caregiver: {}, family: [], housing: {}, benefits: {},
+    students: [freshStudent()], meal: {}, acknowledged: false,
+  };
+  busy = false;
+  error = '';
+  receipt = '';
+  async submit(form: HTMLFormElement) {
+    if (!form.reportValidity() || this.busy) return;
+    this.busy = true;
+    this.error = '';
+    try {
+      this.receipt = (await firstValueFrom(this.http.post<{id: string}>('/api/enrollments', {
+        ...this.data,
+        family: this.parents.filter(parent => this.parentFields.some(field => parent[field.key]?.trim())),
+      }))).id;
+      window.scrollTo(0, 0);
+    } catch (error) {
+      this.error = message(error);
+    } finally {
+      this.busy = false;
+    }
+  }
+  addStudent() { this.data.students.push(freshStudent()); }
+}
+
+@Component({
+  imports: [FormsModule],
+  template: `
+    <main class="shell narrow"><section class="card">
+      <p class="eyebrow">Equipo escolar</p><h1>Iniciar sesión</h1>
+      <form class="stack" (ngSubmit)="login()">
+        <label>Correo electrónico<input name="email" type="email" autocomplete="username" required [(ngModel)]="email"></label>
+        <label>Contraseña<input name="password" type="password" autocomplete="current-password" required [(ngModel)]="password"></label>
+        @if (error) { <p class="error" role="alert">{{error}}</p> }
+        <button [disabled]="busy">{{busy ? 'Ingresando…' : 'Ingresar al panel'}}</button>
+      </form>
+    </section></main>
+  `,
+})
+class Login {
+  private http = inject(HttpClient);
+  private router = inject(Router);
+  email = '';
+  password = '';
+  error = '';
+  busy = false;
+  async login() {
+    if (this.busy || !this.email || !this.password) return;
+    this.busy = true;
+    this.error = '';
+    try {
+      await firstValueFrom(this.http.post('/api/login', {email: this.email, password: this.password}));
+      await this.router.navigateByUrl('/panel');
+    } catch (error) {
+      this.error = message(error);
+    } finally {
+      this.busy = false;
+    }
+  }
+}
+
+interface Summary {
+  id: string;
+  year: number;
+  submittedAt: string;
+  status: Status;
+  caregiver: string;
+  students: {name: string; rut: string; grade: string}[];
+}
+@Component({
+  imports: [FormsModule, DatePipe, FieldsComponent],
+  templateUrl: './dashboard.html',
+})
+class Dashboard implements OnInit {
+  private http = inject(HttpClient);
+  private router = inject(Router);
+  readonly fields = definitions;
+  readonly statuses = statuses;
+  user?: User;
+  items: Summary[] = [];
+  users: User[] = [];
+  detail?: Enrollment;
+  editing?: User & {password: string};
+  query = '';
+  filter: Status | '' = '';
+  tab: 'enrollments' | 'users' = 'enrollments';
+  busy = false;
+  error = '';
+  feedback = '';
+  get filtered() {
+    const query = this.query.trim().toLowerCase();
+    return this.items.filter(item => (!this.filter || item.status === this.filter) &&
+      [item.caregiver, String(item.year), ...item.students.flatMap(s => [s.name, s.rut, s.grade])]
+        .some(text => text.toLowerCase().includes(query)));
+  }
+  count(status: Status) { return this.items.filter(item => item.status === status).length; }
+  async ngOnInit() {
+    await this.run(async () => {
+      this.user = await firstValueFrom(this.http.get<User>('/api/me'));
+      await this.loadItems();
+    });
+  }
+  async run(task: () => Promise<void>) {
+    if (this.busy) return;
+    this.busy = true;
+    this.error = '';
+    this.feedback = '';
+    try { await task(); } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 401) await this.router.navigateByUrl('/acceso');
+      else this.error = message(error);
+    } finally { this.busy = false; }
+  }
+  async loadItems() { this.items = await firstValueFrom(this.http.get<Summary[]>('/api/enrollments')); }
+  async showTab(tab: 'enrollments' | 'users') {
+    await this.run(async () => {
+      if (tab === 'users') this.users = await firstValueFrom(this.http.get<User[]>('/api/users'));
+      this.tab = tab;
+      this.detail = undefined;
+      this.editing = undefined;
+    });
+  }
+  async open(id: string) {
+    await this.run(async () => {
+      this.detail = await firstValueFrom(this.http.get<Enrollment>('/api/enrollments/' + id));
+      window.scrollTo(0, 0);
+    });
+  }
+  async saveDetail(detail: Enrollment) {
+    await this.run(async () => {
+      this.detail = await firstValueFrom(this.http.patch<Enrollment>('/api/enrollments/' + detail.id,
+        {status: detail.status, enrollmentDate: detail.enrollmentDate}));
+      await this.loadItems();
+      this.feedback = 'Cambios guardados.';
+    });
+  }
+  async download(id: string) {
+    await this.run(async () => {
+      const file = await firstValueFrom(this.http.get('/api/enrollments/' + id + '/pdf', {responseType: 'blob'}));
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'matricula-' + id + '.pdf';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+  }
+  edit(user?: User) {
+    this.editing = {...(user || {id: '', name: '', email: '', role: 'staff' as Role, active: true}), password: ''};
+    this.error = '';
+    this.feedback = '';
+  }
+  async saveUser(form: HTMLFormElement, user: User & {password: string}) {
+    if (!form.reportValidity()) return;
+    await this.run(async () => {
+      const {id, ...body} = user;
+      await firstValueFrom(id ? this.http.patch('/api/users/' + id, body) : this.http.post('/api/users', body));
+      this.editing = undefined;
+      this.user = await firstValueFrom(this.http.get<User>('/api/me'));
+      this.users = await firstValueFrom(this.http.get<User[]>('/api/users'));
+      this.feedback = 'Usuario guardado.';
+    });
+  }
+  async logout() {
+    await this.run(async () => {
+      await firstValueFrom(this.http.post('/api/logout', {}));
+      await this.router.navigateByUrl('/acceso');
+    });
+  }
+}
+
+@Component({
+  selector: 'app-root',
+  imports: [RouterLink, RouterOutlet],
+  template: `
+    <header class="topbar"><nav class="shell nav">
+      <a routerLink="/" class="brand"><span class="brand-mark" aria-hidden="true">M</span> Matrículas escolares</a>
+      <a routerLink="/panel" class="nav-link">Acceso al panel</a>
+    </nav></header>
+    <router-outlet />
+  `,
+})
+class App {}
+void bootstrapApplication(App, {providers: [provideHttpClient(), provideRouter([
+  {path: '', component: EnrollmentForm},
+  {path: 'acceso', component: Login},
+  {path: 'panel', component: Dashboard},
+  {path: '**', redirectTo: ''},
+])]});

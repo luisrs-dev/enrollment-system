@@ -1,0 +1,1 @@
+{"compilerOptions":{"strict":true,"target":"ES2022","module":"ESNext","moduleResolution":"bundler","skipLibCheck":true,"experimentalDecorators":true,"types":[]},"angularCompilerOptions":{"strictTemplates":true},"files":["src/main.ts"]}

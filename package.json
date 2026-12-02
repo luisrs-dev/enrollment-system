@@ -1,0 +1,35 @@
+{
+  "name": "enrollment-system",
+  "private": true,
+  "scripts": {
+    "start": "pnpm build && node dist/api/api/main.js",
+    "build": "ng build && tsc -p tsconfig.api.json",
+    "dev:web": "ng serve --proxy-config web/proxy.json",
+    "dev:api": "tsc -p tsconfig.api.json && node dist/api/api/main.js"
+  },
+  "dependencies": {
+    "@angular/common": "^20.0.0",
+    "@angular/compiler": "^20.0.0",
+    "@angular/core": "^20.0.0",
+    "@angular/forms": "^20.0.0",
+    "@angular/platform-browser": "^20.0.0",
+    "@angular/router": "^20.0.0",
+    "@nestjs/common": "^11.0.0",
+    "@nestjs/core": "^11.0.0",
+    "@nestjs/platform-express": "^11.0.0",
+    "pdfmake": "~0.2.20",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^3.25.0",
+    "zone.js": "~0.15.1"
+  },
+  "devDependencies": {
+    "@angular/build": "^20.0.0",
+    "@angular/cli": "^20.0.0",
+    "@angular/compiler-cli": "^20.0.0",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.0.0",
+    "@types/pdfmake": "^0.2.0",
+    "typescript": "~5.9.3"
+  }
+}

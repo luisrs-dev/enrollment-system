@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "projects": {
+    "web": {
+      "projectType": "application",
+      "root": "web",
+      "sourceRoot": "web/src",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "web/src/main.ts",
+            "index": "web/src/index.html",
+            "outputPath": "dist/web",
+            "tsConfig": "web/tsconfig.json",
+            "styles": [
+              "web/src/styles.css"
+            ],
+            "polyfills": [
+              "zone.js"
+            ]
+          }
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {
+            "buildTarget": "web:build"
+          }
+        }
+      }
+    }
+  },
+  "cli": {
+    "analytics": "68bacdec-b959-4565-ab13-0e69b74e0c28"
+  }
+}
