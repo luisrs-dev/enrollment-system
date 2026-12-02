@@ -5,7 +5,8 @@
     "start": "pnpm build && node dist/api/api/main.js",
     "build": "ng build && tsc -p tsconfig.api.json",
     "dev:web": "ng serve --proxy-config web/proxy.json",
-    "dev:api": "tsc -p tsconfig.api.json && node dist/api/api/main.js"
+    "dev:api": "tsc -p tsconfig.api.json && node dist/api/api/main.js",
+    "deploy:vps": "bash scripts/deploy-vps.sh"
   },
   "dependencies": {
     "@angular/common": "^20.0.0",

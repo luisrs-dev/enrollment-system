@@ -6,8 +6,8 @@ import {DatePipe} from '@angular/common';
 import {provideRouter, Router, RouterLink, RouterOutlet} from '@angular/router';
 import {firstValueFrom} from 'rxjs';
 import {
-  Application, benefits, caregiver, Enrollment, family, Field, health, housing,
-  meal, mealCommitments, parentRoles, recordsNotice, Role, Status, statuses, student, User, Values,
+  Application, benefits, caregiver, Enrollment, family, Field, formatRut, health, housing,
+  meal, mealCommitments, parentRoles, recordsNotice, Role, rutCharacters, Status, statuses, student, User, Values,
 } from '../../shared/enrollment';
 
 function message(error: unknown) {
@@ -31,13 +31,24 @@ function message(error: unknown) {
               <option value="">Selecciona</option>
               @for (option of field.options; track option) { <option [value]="option">{{option}}</option> }
             </select>
+          } @else if (field.key === 'rut') {
+            <input type="text" autocapitalize="characters" spellcheck="false"
+              placeholder="12.345.678-5" [value]="values()[field.key] || ''"
+              (input)="maskRut($event, field.key)" [required]="!!field.required">
+          } @else if (field.type === 'tel') {
+            <span class="phone-field">
+              <span class="phone-prefix" aria-hidden="true">+569</span>
+              <input type="tel" inputmode="numeric" pattern="[0-9]{8}"
+                placeholder="12345678" aria-label="Teléfono móvil, 8 dígitos después de +569"
+                [value]="values()[field.key]?.slice(4) || ''"
+                (input)="maskPhone($event, field.key)" [required]="!!field.required">
+            </span>
           } @else if (field.type === 'textarea') {
             <textarea [(ngModel)]="values()[field.key]" [required]="!!field.required" maxlength="350" rows="3"></textarea>
           } @else {
             <input [type]="field.type === 'number' ? 'text' : field.type || 'text'"
               [attr.inputmode]="field.type === 'number' ? 'numeric' : null"
               [attr.pattern]="field.type === 'number' ? '[0-9]{1,12}' : null"
-              [attr.placeholder]="field.key === 'rut' ? '12.345.678-5' : null"
               [attr.maxlength]="field.type === 'number' ? 12 : 120"
               [(ngModel)]="values()[field.key]" [required]="!!field.required">
           }
@@ -50,6 +61,29 @@ class FieldsComponent {
   fields = input.required<Field[]>();
   values = input.required<Values>();
   readonly = input(false);
+
+  maskRut(event: Event, key: string) {
+    const control = event.target as HTMLInputElement;
+    const beforeCaret = rutCharacters(control.value.slice(0, control.selectionStart ?? control.value.length)).length;
+    const clean = rutCharacters(control.value).replace(/K(?=.)/g, '').slice(0, 9);
+    const formatted = formatRut(clean);
+    if (formatted !== control.value) {
+      control.value = formatted;
+      let caret = 0;
+      while (caret < formatted.length && rutCharacters(formatted.slice(0, caret)).length < beforeCaret) caret++;
+      control.setSelectionRange(caret, caret);
+    }
+    this.values()[key] = formatted;
+  }
+
+  maskPhone(event: Event, key: string) {
+    const control = event.target as HTMLInputElement;
+    const raw = control.value.trim();
+    const digits = raw.replace(/^\+56[\s-]*9/, '').replace(/\D/g, '');
+    const national = (digits.length === 11 && digits.startsWith('569') ? digits.slice(3) : digits).slice(0, 8);
+    if (control.value !== national) control.value = national;
+    this.values()[key] = national ? '+569' + national : '';
+  }
 }
 
 const definitions = {caregiver, family, housing, benefits, student, health, meal};
@@ -133,7 +167,7 @@ interface Summary {
   submittedAt: string;
   status: Status;
   caregiver: string;
-  students: {name: string; rut: string; grade: string}[];
+  student: {name: string; rut: string; grade: string};
 }
 @Component({
   imports: [FormsModule, DatePipe, FieldsComponent],
@@ -151,14 +185,20 @@ class Dashboard implements OnInit {
   editing?: User & {password: string};
   query = '';
   filter: Status | '' = '';
+  grade = '';
   tab: 'enrollments' | 'users' = 'enrollments';
   busy = false;
   error = '';
   feedback = '';
+  get grades() {
+    return [...new Set(this.items.map(item => item.student.grade))].sort(
+      (a, b) => a.localeCompare(b, 'es-CL', {numeric: true}));
+  }
   get filtered() {
     const query = this.query.trim().toLowerCase();
     return this.items.filter(item => (!this.filter || item.status === this.filter) &&
-      [item.caregiver, String(item.year), ...item.students.flatMap(s => [s.name, s.rut, s.grade])]
+      (!this.grade || item.student.grade === this.grade) &&
+      [item.caregiver, String(item.year), item.student.name, item.student.rut, item.student.grade]
         .some(text => text.toLowerCase().includes(query)));
   }
   count(status: Status) { return this.items.filter(item => item.status === status).length; }

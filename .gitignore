@@ -3,3 +3,6 @@ dist/
 .angular/
 data/
 .env
+
+# Preparación temporal del despliegue
+.deploy.*

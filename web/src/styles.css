@@ -65,3 +65,6 @@ th { font-size: .875rem; color: var(--muted); }
 .folio { overflow-wrap: anywhere; font-family: monospace; }
 .error, .success { border-radius: 8px; padding: 10px 12px; background: #fbe8e6; color: #80251f; }
 .success { background: #e3f2ec; color: #185648; }
+.phone-field { display: flex; align-items: stretch; }
+.phone-prefix { display: grid; place-items: center; padding-inline: 10px; border: 1px solid #aebfbb; border-right: 0; border-radius: 8px 0 0 8px; background: #f1f6f4; }
+.phone-field input[type="tel"] { border-top-left-radius: 0; border-bottom-left-radius: 0; }

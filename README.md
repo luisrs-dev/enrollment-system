@@ -4,8 +4,8 @@ Primera versión desarrollada con Angular, NestJS y SQLite. La planilla PDF se g
 
 ## Flujo de matrícula
 
-1. El apoderado completa el formulario público en `/`, puede agregar a varios estudiantes de su hogar y recibe un folio al enviar.
-2. El equipo escolar ingresa en `/panel`, busca solicitudes por nombre, RUT, curso o año y filtra por estado.
+1. El apoderado completa el formulario público en `/`, puede agregar a varios estudiantes de su hogar y recibe un folio al enviar. Cada estudiante queda con su propio registro en el panel.
+2. El equipo escolar ingresa en `/panel`, busca solicitudes por nombre, RUT, curso o año y filtra por estado o curso.
 3. Desde el detalle puede revisar los antecedentes, guardar el estado y la fecha de matrícula y descargar la planilla horizontal con los espacios para firmar a mano.
 4. Una cuenta de administrador también puede crear, editar, activar o desactivar usuarios y restablecer sus contraseñas. El rol Equipo escolar tiene acceso a las solicitudes y al PDF.
 
@@ -28,4 +28,4 @@ Para trabajar con recarga del frontend, ejecuta `pnpm dev:api` con las variables
 
 ## Planilla
 
-El formato toma como referencia las capturas de la escuela. La primera página reúne los datos de la persona responsable, la familia, la vivienda y los estudiantes. La segunda sección, que comienza en otra página, incluye salud, JUNAEB y los espacios de firma. Las tablas pueden ocupar páginas adicionales cuando se inscriben varios estudiantes o se ingresan antecedentes largos.
+El formato toma como referencia las capturas de la escuela. La primera página reúne los datos de la persona responsable, la familia, la vivienda y los estudiantes. La segunda sección, que comienza en otra página, incluye salud, JUNAEB y los espacios de firma. Las tablas pueden ocupar páginas adicionales cuando se ingresan antecedentes largos. Cada PDF corresponde a un estudiante.

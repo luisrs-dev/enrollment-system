@@ -36,7 +36,7 @@ export function makePdf(record: Enrollment) {
     const matches = record.family.filter(person => person.role === role);
     return (matches.length ? matches : [{}]).map(person => [
       {text: [{text: role.toUpperCase() + ': ', bold: true}, person.name || '']},
-      person.rut || '', date(person.birth), ...select(person, ['schooling', 'occupation', 'civil', 'phone', 'address', 'income']),
+      person.rut || '', date(person.birth), ...select(person, ['schooling', 'occupation', 'civil', 'phone', 'address']),
     ]);
   });
   const content: Content[] = [
@@ -44,13 +44,13 @@ export function makePdf(record: Enrollment) {
     {columns: [
       {width: '*', text: [{text: '1.- NOMBRE COMPLETO DE LA PERSONA QUE LO CUIDA:  ', bold: true}, caregiver.name]},
       {width: 92, text: 'RUT:  ' + caregiver.rut},
-      {width: 175, text: 'DOMICILIO:  ' + caregiver.address},
+      {width: 175, text: 'DIRECCIÓN:  ' + caregiver.address},
       {width: 118, text: 'FONO:  ' + caregiver.phone},
     ], columnGap: 7},
     {text: 'FECHA DE MATRÍCULA:  ' + date(record.enrollmentDate), bold: true, margin: [0, 10, 0, 7]},
     {text: '2.- ANTECEDENTES DE LA FAMILIA:', bold: true, margin: [0, 0, 0, 7]},
-    table(['NOMBRES Y APELLIDOS', 'RUT', 'FECHA DE NACIMIENTO', 'NIVEL DE ESCOLARIDAD', 'OCUPACIÓN', 'ESTADO CIVIL', 'TELÉFONO', 'DOMICILIO', 'I. MENS.'],
-      ['*', 74, 64, 91, 88, 74, 60, 83, 54], familyRows),
+    table(['NOMBRES Y APELLIDOS', 'RUT', 'FECHA DE NACIMIENTO', 'NIVEL DE ESCOLARIDAD', 'OCUPACIÓN', 'ESTADO CIVIL', 'TELÉFONO', 'DIRECCIÓN'],
+      ['*', 74, 64, 91, 88, 74, 68, 105], familyRows),
     section('3.- SITUACIÓN DE VIVIENDA DE RESIDENCIA DEL ESTUDIANTE:'),
     table(['PROPIA', 'ARRENDADA', 'CEDIDA', 'LADRILLO', 'ADOBE', 'MADERA', 'Nº DORM.', 'Nº CAMAS', 'TIPO DE LUZ', 'DISTRIBUCIÓN DE AGUA', 'ELIMINACIÓN EXCRETAS', 'RECORRIDO TRANSPORTE'],
       [33, 54, 33, 45, 34, 39, 44, 45, 66, '*', '*', '*'],
@@ -59,8 +59,6 @@ export function makePdf(record: Enrollment) {
         ...select(housing, ['rooms', 'beds', 'power', 'water', 'sewage', 'transport'])]]),
     section('4.- ANTECEDENTES DE CADA ESTUDIANTE DEL NÚCLEO FAMILIAR MATRICULADO EN EL ESTABLECIMIENTO:'),
     {columns: [
-      'Programa Chile Solidario: ' + benefits.solidario,
-      'Subsidio familiar: ' + benefits.subsidy,
       'Orden de alejamiento: ' + benefits.restraining,
       '¿De quién? ' + benefits.against,
       'Programa de Sename: ' + benefits.sename,
@@ -72,9 +70,9 @@ export function makePdf(record: Enrollment) {
         [person.indigenous, person.people].filter(Boolean).join(' - '), ...select(person, ['medical', 'support', 'livesWith', 'religion']),
       ]), 11, 3)),
     {...section('PROBLEMAS DE SALUD DE CADA ESTUDIANTE DEL NÚCLEO FAMILIAR MATRICULADO EN EL ESTABLECIMIENTO:') as object, pageBreak: 'before'} as Content,
-    table(['NOMBRE DEL ESTUDIANTE', 'Estado nutricional', 'Problemas al oído', 'Problemas visuales', 'Alteraciones a los huesos', 'Tipos de alergias', 'Vacunación contra el COVID-19'],
-      ['*', 82, 76, 77, 89, '*', 119],
-      fillRows(students.map(person => [person.name, ...select(person, ['nutrition', 'hearing', 'vision', 'bones', 'allergies', 'covid'])]), 7, 2)),
+    table(['NOMBRE DEL ESTUDIANTE', 'Estado nutricional', 'Problemas al oído', 'Problemas visuales', 'Alteraciones a los huesos', 'Tipos de alergias'],
+      ['*', 82, 76, 92, 112, '*'],
+      fillRows(students.map(person => [person.name, ...select(person, ['nutrition', 'hearing', 'vision', 'bones', 'allergies'])]), 6, 2)),
     section('PROGRAMA DE ALIMENTACIÓN ESCOLAR (Selecciona una opción marcando X):'),
     {table: {
       widths: [16, 22, '*', 120],

@@ -11,7 +11,7 @@ const nameRut: Field[] = [
   {key: 'rut', label: 'RUT', required: true},
 ];
 export const caregiver: Field[] = [...nameRut,
-  {key: 'address', label: 'Domicilio', required: true},
+  {key: 'address', label: 'Dirección', required: true},
   {key: 'phone', label: 'Teléfono', type: 'tel', required: true},
 ];
 export const parentRoles = ['Padre', 'Madre'] as const;
@@ -26,22 +26,19 @@ export const family: Field[] = [
   {key: 'occupation', label: 'Ocupación'},
   {key: 'civil', label: 'Estado civil', options: ['Soltero/a', 'Casado/a', 'Conviviente civil', 'Separado/a', 'Divorciado/a', 'Viudo/a', 'Otro']},
   {key: 'phone', label: 'Teléfono', type: 'tel'},
-  {key: 'address', label: 'Domicilio'},
-  {key: 'income', label: 'Ingreso mensual', type: 'number'},
+  {key: 'address', label: 'Dirección'},
 ];
 export const housing: Field[] = [
   {key: 'tenure', label: 'Tenencia', options: ['Propia', 'Arrendada', 'Cedida', 'Otra']},
   {key: 'material', label: 'Material', options: ['Ladrillo', 'Adobe', 'Madera', 'Otro']},
   {key: 'rooms', label: 'Número de dormitorios', type: 'number'},
   {key: 'beds', label: 'Número de camas', type: 'number'},
-  {key: 'power', label: 'Tipo de luz'},
-  {key: 'water', label: 'Distribución de agua'},
-  {key: 'sewage', label: 'Eliminación de excretas'},
+  {key: 'power', label: 'Tipo de luz', options: ['Red eléctrica', 'Panel solar', 'Generador', 'Sin electricidad', 'Otra']},
+  {key: 'water', label: 'Distribución de agua', options: ['Red de agua potable', 'Agua potable rural (APR)', 'Pozo o noria', 'Camión aljibe', 'Vertiente', 'Otra']},
+  {key: 'sewage', label: 'Eliminación de excretas', options: ['Alcantarillado', 'Fosa séptica', 'Pozo negro', 'Baño seco', 'Otra']},
   {key: 'transport', label: 'Recorrido de transporte'},
 ];
 export const benefits: Field[] = [
-  {key: 'solidario', label: 'Programa Chile Solidario', options: yesNo},
-  {key: 'subsidy', label: 'Subsidio familiar', options: yesNo},
   {key: 'restraining', label: 'Orden de alejamiento', options: yesNo},
   {key: 'against', label: '¿De quién?'},
   {key: 'sename', label: 'Programa de Sename', options: yesNo},
@@ -62,7 +59,6 @@ export const health: Field[] = [
   ...[['hearing', 'Problemas al oído'], ['vision', 'Problemas visuales'], ['bones', 'Alteraciones a los huesos']].map(
     ([key, label]) => ({key, label, options: yesNo})),
   {key: 'allergies', label: 'Tipos de alergias'},
-  {key: 'covid', label: 'Vacunación contra COVID-19', options: ['Sí (dosis sin especificar)', '1 dosis', '2 dosis', 'No']},
 ];
 export const meal: Field[] = [
   {key: 'meal', label: 'Participa en el Programa de Alimentación Escolar', options: yesNo, required: true},
@@ -87,6 +83,7 @@ export interface Application {
 }
 export interface Enrollment extends Application {
   id: string;
+  submissionId: string;
   submittedAt: string;
   enrollmentDate: string;
   status: Status;
@@ -98,4 +95,14 @@ export interface User {
   email: string;
   role: Role;
   active: boolean;
+}
+
+export function rutCharacters(value: string) {
+  return value.toUpperCase().replace(/[^0-9K]/g, '');
+}
+
+export function formatRut(value: string) {
+  const clean = rutCharacters(value);
+  if (clean.length < 2) return clean;
+  return clean.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '-' + clean.slice(-1);
 }

@@ -16,7 +16,7 @@
           <div class="row"><button class="secondary" [disabled]="busy" (click)="detail = undefined">Volver a solicitudes</button>
             <button [disabled]="busy" (click)="download(record.id)">Descargar PDF</button></div>
           <h2>{{record.students[0]['name']}}</h2>
-          <p>Folio {{record.id}} · Año {{record.year}} · Recibida el {{record.submittedAt | date:'dd/MM/yyyy'}}</p>
+          <p>Folio de solicitud {{record.submissionId}} · Año {{record.year}} · Recibida el {{record.submittedAt | date:'dd/MM/yyyy'}}</p>
           <form class="fields" (ngSubmit)="saveDetail(record)">
             <label>Estado<select name="status" [(ngModel)]="record.status">
               @for (status of statuses; track status) { <option [value]="status">{{status}}</option> }
@@ -50,15 +50,18 @@
             <label>Estado<select [(ngModel)]="filter"><option value="">Todos</option>
               @for (status of statuses; track status) { <option [value]="status">{{status}}</option> }
             </select></label>
+            <label>Curso<select [(ngModel)]="grade"><option value="">Todos</option>
+              @for (course of grades; track course) { <option [value]="course">{{course}}</option> }
+            </select></label>
           </div>
           <div class="table-wrap"><table>
-            <thead><tr><th>Estudiantes</th><th>Persona a cargo</th><th>Año</th><th>Recepción</th><th>Estado</th><th>Acción</th></tr></thead>
+            <thead><tr><th>Estudiante</th><th>Curso</th><th>Persona a cargo</th><th>Año</th><th>Recepción</th><th>Estado</th><th>Acción</th></tr></thead>
             <tbody>
               @for (item of filtered; track item.id) {
-                <tr><td>@for (person of item.students; track $index) { <div>{{person.name}} · {{person.grade}}</div> }</td>
+                <tr><td>{{item.student.name}}</td><td>{{item.student.grade}}</td>
                   <td>{{item.caregiver}}</td><td>{{item.year}}</td><td>{{item.submittedAt | date:'dd/MM/yyyy'}}</td>
                   <td><span class="pill">{{item.status}}</span></td><td><button class="secondary" [disabled]="busy" (click)="open(item.id)">Revisar</button></td></tr>
-              } @empty { <tr><td colspan="6">{{busy ? 'Cargando solicitudes…' : 'No hay solicitudes para mostrar.'}}</td></tr> }
+              } @empty { <tr><td colspan="7">{{busy ? 'Cargando solicitudes…' : 'No hay solicitudes para mostrar.'}}</td></tr> }
             </tbody>
           </table></div>
         </section>

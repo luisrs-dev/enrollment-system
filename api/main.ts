@@ -8,7 +8,7 @@ import {resolve} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {Request, Response} from 'express';
 import {z} from 'zod';
-import {Application, benefits, caregiver, Enrollment, family, Field, health, housing, meal, Role, statuses, student, User} from '../shared/enrollment';
+import {Application, benefits, caregiver, Enrollment, family, Field, formatRut, health, housing, meal, Role, rutCharacters, statuses, student, User} from '../shared/enrollment';
 import {makePdf} from './pdf';
 
 const localDate = () => new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Santiago'}).format(new Date());
@@ -17,7 +17,8 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 });
 function validRut(value: string) {
-  const rut = value.replace(/[.\s-]/g, '').toUpperCase();
+  if (!/^[0-9Kk.\s-]+$/.test(value)) return false;
+  const rut = rutCharacters(value);
   if (!/^\d{1,8}[\dK]$/.test(rut) || Number(rut.slice(0, -1)) === 0) return false;
   const sum = [...rut.slice(0, -1)].reverse().reduce((total, digit, i) => total + Number(digit) * (2 + i % 6), 0);
   return rut.at(-1) === '0123456789K'[(11 - sum % 11) % 11];
@@ -26,7 +27,8 @@ function fields(definitions: Field[]) {
   return z.object(Object.fromEntries(definitions.map(field => {
     let value: z.ZodType<string> = z.string().trim().min(1).max(field.type === 'textarea' ? 350 : 120);
     if (field.options) value = value.refine(input => field.options!.includes(input));
-    if (field.key === 'rut') value = value.refine(validRut);
+    if (field.key === 'rut') value = value.refine(validRut).transform(formatRut);
+    if (field.type === 'tel') value = value.refine(input => /^\+569\d{8}$/.test(input));
     if (field.type === 'date') value = date.refine(input => input <= localDate());
     if (field.type === 'number') value = value.refine(input => /^\d{1,12}$/.test(input));
     return [field.key, field.required ? value : z.union([z.literal(''), value]).default('')];
@@ -38,7 +40,9 @@ const application = z.object({
     parents => new Set(parents.map(parent => parent.role)).size === parents.length,
     {message: 'Ingresa una ficha por cada progenitor.'}),
   housing: fields(housing), benefits: fields(benefits),
-  students: z.array(fields([...student, ...health])).min(1).max(12),
+  students: z.array(fields([...student, ...health])).min(1).max(12).refine(
+    students => new Set(students.map(person => rutCharacters(person.rut).replace(/^0+/, ''))).size === students.length,
+    {message: 'Cada estudiante debe tener un RUT distinto.'}),
   meal: fields(meal), acknowledged: z.literal(true),
 });
 const account = z.object({
@@ -76,12 +80,51 @@ class Store {
       CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id), expires INTEGER);
       CREATE TABLE IF NOT EXISTS enrollments (id TEXT PRIMARY KEY, submitted_at TEXT, enrollment_date TEXT, status TEXT, application TEXT);
     `);
+    this.splitExistingEnrollments();
     if (!this.db.prepare("SELECT id FROM users WHERE role = 'admin' AND active = 1").get()) {
       const admin = validate(account, {
         name: 'Administrador', email: process.env.ADMIN_EMAIL,
         password: process.env.ADMIN_PASSWORD, role: 'admin', active: true,
       });
       this.db.prepare('INSERT INTO users VALUES (?, ?, ?, ?, 1, ?)').run(randomUUID(), admin.name, admin.email, admin.role, hashPassword(admin.password));
+    }
+  }
+  private splitExistingEnrollments() {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const existing = this.db.prepare(
+        "SELECT * FROM enrollments WHERE json_array_length(application, '$.students') > 1",
+      ).all();
+      const update = this.db.prepare('UPDATE enrollments SET application = ? WHERE id = ?');
+      const insert = this.db.prepare('INSERT INTO enrollments VALUES (?, ?, ?, ?, ?)');
+      for (const row of existing) {
+        const id = String(row.id);
+        const input: Application = JSON.parse(String(row.application));
+        input.students.forEach((person, index) => {
+          const data = JSON.stringify({...input, students: [person], submissionId: id});
+          if (index === 0) update.run(data, id);
+          else insert.run(randomUUID(), row.submitted_at, row.enrollment_date, row.status, data);
+        });
+      }
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+  saveApplication(input: Application) {
+    const id = randomUUID();
+    const submittedAt = new Date().toISOString();
+    const insert = this.db.prepare("INSERT INTO enrollments VALUES (?, ?, '', 'Pendiente', ?)");
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      input.students.forEach((person, index) => insert.run(index === 0 ? id : randomUUID(), submittedAt,
+        JSON.stringify({...input, students: [person], submissionId: id})));
+      this.db.exec('COMMIT');
+      return id;
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
     }
   }
   session(req: Request, res?: Response) {
@@ -105,7 +148,7 @@ class Store {
   getEnrollment(id: string): Enrollment {
     const row = this.db.prepare('SELECT * FROM enrollments WHERE id = ?').get(id);
     if (!row) throw new NotFoundException('Solicitud no encontrada.');
-    return {...JSON.parse(String(row.application)), id, submittedAt: row.submitted_at, enrollmentDate: row.enrollment_date, status: row.status};
+    return {submissionId: id, ...JSON.parse(String(row.application)), id, submittedAt: row.submitted_at, enrollmentDate: row.enrollment_date, status: row.status};
   }
 }
 
@@ -148,9 +191,7 @@ class Api {
   @Post('enrollments')
   submit(@Body() body: unknown) {
     const input: Application = validate(application, body);
-    const id = randomUUID();
-    this.store.db.prepare("INSERT INTO enrollments VALUES (?, ?, '', 'Pendiente', ?)").run(id, new Date().toISOString(), JSON.stringify(input));
-    return {id};
+    return {id: this.store.saveApplication(input)};
   }
   @Get('enrollments')
   list(@Req() req: Request) {
@@ -158,7 +199,7 @@ class Api {
     return this.store.db.prepare('SELECT id FROM enrollments ORDER BY submitted_at DESC').all().map(row => {
       const item = this.store.getEnrollment(String(row.id));
       return {id: item.id, year: item.year, submittedAt: item.submittedAt, status: item.status,
-        caregiver: item.caregiver.name, students: item.students.map(({name, rut, grade}) => ({name, rut, grade}))};
+        caregiver: item.caregiver.name, student: {name: item.students[0].name, rut: item.students[0].rut, grade: item.students[0].grade}};
     });
   }
   @Get('enrollments/:id')
