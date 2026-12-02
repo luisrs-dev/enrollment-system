@@ -29,7 +29,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-rsync -rlt --chmod=D755,F644 ./dist ./pnpm-lock.yaml "$target:$stage/"
+rsync -rlt ./dist ./pnpm-lock.yaml "$target:$stage/"
 ssh "$target" bash -s -- "$stage" <<'REMOTE'
 set -euo pipefail
 stage=$1
@@ -44,6 +44,7 @@ fi
 test -f "$stage/dist/web/browser/index.html"
 test -f "$stage/dist/api/api/main.js"
 test -d dist
+chmod -R a+rX "$stage/dist"
 
 ready() {
   local response
