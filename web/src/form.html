@@ -53,13 +53,12 @@
             </div>
             <app-fields [fields]="fields.student" [values]="person" />
             <h3>Estado de salud</h3>
-            <p>Si el estudiante no tiene alergias, escribe «No» en el campo correspondiente.</p>
             <app-fields [fields]="fields.health" [values]="person" />
           </div>
         }
         <div class="add-student row">
           <div>
-            <h3>¿Vas a matricular a otro hijo?</h3>
+            <h3>¿Vas a matricular a otro estudiante?</h3>
             <p>Agrega su ficha aquí antes de continuar. Puedes incluir a todos en el mismo envío.</p>
           </div>
           <button type="button" [disabled]="data.students.length >= 12" (click)="addStudent()">Agregar otro estudiante</button>

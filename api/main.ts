@@ -35,21 +35,23 @@ function fields(definitions: Field[]) {
   })));
 }
 const enrollmentYear = z.number().int().min(enrollmentYearLimits.min).max(enrollmentYearLimits.max);
-const studentFields = fields([...student, ...health]).transform((person, context): Application['students'][number] => {
-  for (const {key, requiredWhenYes} of student) {
-    if (!requiredWhenYes) continue;
-    if (person[requiredWhenYes] !== 'Sí') person[key] = '';
-    else if (!person[key]) context.addIssue({code: 'custom', path: [key], message: 'Completa el detalle de la respuesta.'});
-  }
-  return person;
-});
+function fieldsWithConditionalDetails(definitions: Field[]) {
+  return fields(definitions).transform((values, context): Record<string, string> => {
+    for (const {key, requiredWhenYes} of definitions) {
+      if (!requiredWhenYes) continue;
+      if (values[requiredWhenYes] !== 'Sí') values[key] = '';
+      else if (!values[key]) context.addIssue({code: 'custom', path: [key], message: 'Completa el detalle de la respuesta.'});
+    }
+    return values;
+  });
+}
 const application = z.object({
   year: enrollmentYear,
   caregiver: fields(caregiver), family: z.array(fields(family)).max(2).refine(
     parents => new Set(parents.map(parent => parent.role)).size === parents.length,
     {message: 'Ingresa una ficha por cada progenitor.'}),
-  housing: fields(housing), benefits: fields(benefits),
-  students: z.array(studentFields).min(1).max(12).refine(
+  housing: fields(housing), benefits: fieldsWithConditionalDetails(benefits),
+  students: z.array(fieldsWithConditionalDetails([...student, ...health])).min(1).max(12).refine(
     students => new Set(students.map(person => rutCharacters(person.rut).replace(/^0+/, ''))).size === students.length,
     {message: 'Cada estudiante debe tener un RUT distinto.'}),
   meal: fields(meal), acknowledged: z.literal(true), mealUseAccepted: z.boolean().default(false),

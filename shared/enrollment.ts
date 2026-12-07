@@ -44,7 +44,7 @@ export const housing: Field[] = ([
 ] satisfies Field[]).map((field: Field) => ({...field, required: true}));
 export const benefits: Field[] = [
   {key: 'restraining', label: 'Orden de alejamiento', options: yesNo},
-  {key: 'against', label: '¿De quién?'},
+  {key: 'against', label: '¿De quién?', requiredWhenYes: 'restraining'},
   {key: 'sename', label: 'Programa de Sename', options: yesNo},
 ];
 export const student: Field[] = ([...nameRut,
@@ -71,8 +71,9 @@ export const health: Field[] = ([
   },
   ...[['hearing', 'Problemas al oído'], ['vision', 'Problemas visuales'], ['bones', 'Alteraciones a los huesos']].map(
     ([key, label]) => ({key, label, options: yesNo})),
-  {key: 'allergies', label: 'Tipos de alergias'},
-] satisfies Field[]).map((field: Field) => ({...field, required: true}));
+  {key: 'hasAllergies', label: '¿El estudiante tiene alergias?', options: yesNo},
+  {key: 'allergies', label: 'Indica las alergias', type: 'textarea', requiredWhenYes: 'hasAllergies'},
+] satisfies Field[]).map((field: Field) => ({...field, required: !field.requiredWhenYes}));
 export const meal: Field[] = [
   {key: 'meal', label: 'Participa en el Programa de Alimentación Escolar', options: yesNo, required: true},
 ];
