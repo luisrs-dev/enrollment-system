@@ -6,7 +6,7 @@ import {DatePipe} from '@angular/common';
 import {provideRouter, Router, RouterLink, RouterOutlet} from '@angular/router';
 import {firstValueFrom} from 'rxjs';
 import {
-  Application, benefits, caregiver, Enrollment, family, Field, formatRut, health, housing,
+  Application, benefits, caregiver, Enrollment, enrollmentYearLimits, family, Field, formatRut, health, housing,
   meal, mealCommitments, parentRoles, recordsNotice, Role, rutCharacters, Status, statuses, student, User, Values,
 } from '../../shared/enrollment';
 
@@ -22,37 +22,39 @@ function message(error: unknown) {
   template: `
     <div class="fields">
       @for (field of fields(); track field.key) {
-        <label [class.wide]="field.type === 'textarea'">
-          <span>{{field.label}}{{!readonly() && field.required ? ' *' : ''}}</span>
-          @if (readonly()) {
-            <strong>{{values()[field.key] || '—'}}</strong>
-          } @else if (field.options) {
-            <select [(ngModel)]="values()[field.key]" [required]="!!field.required">
-              <option value="">Selecciona</option>
-              @for (option of field.options; track option) { <option [value]="option">{{option}}</option> }
-            </select>
-          } @else if (field.key === 'rut') {
-            <input type="text" autocapitalize="characters" spellcheck="false"
-              placeholder="12.345.678-5" [value]="values()[field.key] || ''"
-              (input)="maskRut($event, field.key)" [required]="!!field.required">
-          } @else if (field.type === 'tel') {
-            <span class="phone-field">
-              <span class="phone-prefix" aria-hidden="true">+569</span>
-              <input type="tel" inputmode="numeric" pattern="[0-9]{8}"
-                placeholder="12345678" aria-label="Teléfono móvil, 8 dígitos después de +569"
-                [value]="values()[field.key]?.slice(4) || ''"
-                (input)="maskPhone($event, field.key)" [required]="!!field.required">
-            </span>
-          } @else if (field.type === 'textarea') {
-            <textarea [(ngModel)]="values()[field.key]" [required]="!!field.required" maxlength="350" rows="3"></textarea>
-          } @else {
-            <input [type]="field.type === 'number' ? 'text' : field.type || 'text'"
-              [attr.inputmode]="field.type === 'number' ? 'numeric' : null"
-              [attr.pattern]="field.type === 'number' ? '[0-9]{1,12}' : null"
-              [attr.maxlength]="field.type === 'number' ? 12 : 120"
-              [(ngModel)]="values()[field.key]" [required]="!!field.required">
-          }
-        </label>
+        @if (readonly() || field.key !== 'people' || values()['indigenous'] === 'Sí') {
+          <label [class.wide]="field.type === 'textarea'">
+            <span>{{field.label}}{{!readonly() && required(field) ? ' *' : ''}}</span>
+            @if (readonly()) {
+              <strong>{{values()[field.key] || '—'}}</strong>
+            } @else if (field.options) {
+              <select [(ngModel)]="values()[field.key]" [required]="required(field)">
+                <option value="">Selecciona</option>
+                @for (option of field.options; track option) { <option [value]="option">{{option}}</option> }
+              </select>
+            } @else if (field.key === 'rut') {
+              <input type="text" autocapitalize="characters" spellcheck="false"
+                placeholder="12.345.678-5" [value]="values()[field.key] || ''"
+                (input)="maskRut($event, field.key)" [required]="required(field)">
+            } @else if (field.type === 'tel') {
+              <span class="phone-field">
+                <span class="phone-prefix" aria-hidden="true">+569</span>
+                <input type="tel" inputmode="numeric" pattern="[0-9]{8}"
+                  placeholder="12345678" aria-label="Teléfono móvil, 8 dígitos después de +569"
+                  [value]="values()[field.key]?.slice(4) || ''"
+                  (input)="maskPhone($event, field.key)" [required]="required(field)">
+              </span>
+            } @else if (field.type === 'textarea') {
+              <textarea [(ngModel)]="values()[field.key]" [required]="required(field)" maxlength="350" rows="3"></textarea>
+            } @else {
+              <input [type]="field.type === 'number' ? 'text' : field.type || 'text'"
+                [attr.inputmode]="field.type === 'number' ? 'numeric' : null"
+                [attr.pattern]="field.type === 'number' ? '[0-9]{1,12}' : null"
+                [attr.maxlength]="field.type === 'number' ? 12 : 120"
+                [(ngModel)]="values()[field.key]" [required]="required(field)">
+            }
+          </label>
+        }
       }
     </div>
   `,
@@ -61,6 +63,10 @@ class FieldsComponent {
   fields = input.required<Field[]>();
   values = input.required<Values>();
   readonly = input(false);
+
+  required(field: Field) {
+    return field.required === true || field.key === 'people';
+  }
 
   maskRut(event: Event, key: string) {
     const control = event.target as HTMLInputElement;
@@ -92,7 +98,7 @@ const freshStudent = () => Object.fromEntries([...student, ...health].map(field 
   imports: [FieldsComponent, FormsModule],
   templateUrl: './form.html',
 })
-class EnrollmentForm {
+class EnrollmentForm implements OnInit {
   private http = inject(HttpClient);
   readonly fields = definitions;
   readonly commitments = mealCommitments;
@@ -100,14 +106,28 @@ class EnrollmentForm {
   readonly parents: Values[] = parentRoles.map(role => ({role}));
   readonly notice = recordsNotice;
   data: Application = {
-    year: new Date().getFullYear(), caregiver: {}, family: [], housing: {}, benefits: {},
+    year: 0, caregiver: {}, family: [], housing: {}, benefits: {},
     students: [freshStudent()], meal: {}, acknowledged: false,
   };
   busy = false;
   error = '';
   receipt = '';
+  yearLoading = false;
+  ngOnInit() { void this.loadYear(); }
+  async loadYear() {
+    this.yearLoading = true;
+    this.error = '';
+    try {
+      this.data.year = (await firstValueFrom(this.http.get<{year: number}>('/api/settings/enrollment-year'))).year;
+    } catch {
+      this.data.year = 0;
+      this.error = 'No se pudo cargar el año de matrícula.';
+    } finally {
+      this.yearLoading = false;
+    }
+  }
   async submit(form: HTMLFormElement) {
-    if (!form.reportValidity() || this.busy) return;
+    if (!this.data.year || !form.reportValidity() || this.busy) return;
     this.busy = true;
     this.error = '';
     try {
@@ -117,7 +137,8 @@ class EnrollmentForm {
       }))).id;
       window.scrollTo(0, 0);
     } catch (error) {
-      this.error = message(error);
+      if (error instanceof HttpErrorResponse && error.status === 409) await this.loadYear();
+      if (this.data.year) this.error = message(error);
     } finally {
       this.busy = false;
     }
@@ -186,7 +207,9 @@ class Dashboard implements OnInit {
   query = '';
   filter: Status | '' = '';
   grade = '';
-  tab: 'enrollments' | 'users' = 'enrollments';
+  tab: 'enrollments' | 'users' | 'settings' = 'enrollments';
+  readonly yearLimits = enrollmentYearLimits;
+  enrollmentYear: number | null = null;
   busy = false;
   error = '';
   feedback = '';
@@ -219,12 +242,25 @@ class Dashboard implements OnInit {
     } finally { this.busy = false; }
   }
   async loadItems() { this.items = await firstValueFrom(this.http.get<Summary[]>('/api/enrollments')); }
-  async showTab(tab: 'enrollments' | 'users') {
+  async showTab(tab: Dashboard['tab']) {
     await this.run(async () => {
       if (tab === 'users') this.users = await firstValueFrom(this.http.get<User[]>('/api/users'));
+      if (tab === 'settings') {
+        this.enrollmentYear = (await firstValueFrom(this.http.get<{year: number}>('/api/settings/enrollment-year'))).year;
+      }
       this.tab = tab;
       this.detail = undefined;
       this.editing = undefined;
+    });
+  }
+  async saveEnrollmentYear(form: HTMLFormElement) {
+    if (!form.reportValidity()) return;
+    await this.run(async () => {
+      const {year} = await firstValueFrom(this.http.patch<{year: number}>('/api/settings/enrollment-year', {
+        year: this.enrollmentYear,
+      }));
+      this.enrollmentYear = year;
+      this.feedback = 'Año de matrícula actualizado.';
     });
   }
   async open(id: string) {

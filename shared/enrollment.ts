@@ -1,3 +1,6 @@
+export const defaultEnrollmentYear = 2027;
+export const enrollmentYearLimits = {min: 2000, max: 2100};
+
 export interface Field {
   key: string;
   label: string;
@@ -28,7 +31,7 @@ export const family: Field[] = [
   {key: 'phone', label: 'Teléfono', type: 'tel'},
   {key: 'address', label: 'Dirección'},
 ];
-export const housing: Field[] = [
+export const housing: Field[] = ([
   {key: 'tenure', label: 'Tenencia', options: ['Propia', 'Arrendada', 'Cedida', 'Otra']},
   {key: 'material', label: 'Material', options: ['Ladrillo', 'Adobe', 'Madera', 'Otro']},
   {key: 'rooms', label: 'Número de dormitorios', type: 'number'},
@@ -37,13 +40,13 @@ export const housing: Field[] = [
   {key: 'water', label: 'Distribución de agua', options: ['Red de agua potable', 'Agua potable rural (APR)', 'Pozo o noria', 'Camión aljibe', 'Vertiente', 'Otra']},
   {key: 'sewage', label: 'Eliminación de excretas', options: ['Alcantarillado', 'Fosa séptica', 'Pozo negro', 'Baño seco', 'Otra']},
   {key: 'transport', label: 'Recorrido de transporte'},
-];
+] satisfies Field[]).map((field: Field) => ({...field, required: true}));
 export const benefits: Field[] = [
   {key: 'restraining', label: 'Orden de alejamiento', options: yesNo},
   {key: 'against', label: '¿De quién?'},
   {key: 'sename', label: 'Programa de Sename', options: yesNo},
 ];
-export const student: Field[] = [...nameRut,
+export const student: Field[] = ([...nameRut,
   {key: 'birth', label: 'Fecha de nacimiento', type: 'date', required: true},
   {key: 'grade', label: 'Curso', required: true},
   {key: 'nationality', label: 'Nacionalidad', required: true},
@@ -53,13 +56,13 @@ export const student: Field[] = [...nameRut,
   {key: 'support', label: 'Apoyo psicopedagógico', type: 'textarea'},
   {key: 'livesWith', label: 'Vive con', options: ['Padres', 'Uno de ellos', 'Parientes', 'No parientes']},
   {key: 'religion', label: 'Religión', options: ['Católica', 'Evangélica', 'Otra', 'Ninguna']},
-];
-export const health: Field[] = [
+] satisfies Field[]).map((field: Field) => ({...field, required: field.key !== 'people'}));
+export const health: Field[] = ([
   {key: 'nutrition', label: 'Estado nutricional'},
   ...[['hearing', 'Problemas al oído'], ['vision', 'Problemas visuales'], ['bones', 'Alteraciones a los huesos']].map(
     ([key, label]) => ({key, label, options: yesNo})),
   {key: 'allergies', label: 'Tipos de alergias'},
-];
+] satisfies Field[]).map((field: Field) => ({...field, required: true}));
 export const meal: Field[] = [
   {key: 'meal', label: 'Participa en el Programa de Alimentación Escolar', options: yesNo, required: true},
 ];

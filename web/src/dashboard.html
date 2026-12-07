@@ -6,7 +6,10 @@
     </div>
     <nav class="tabs" aria-label="Secciones del panel">
       <button [class.secondary]="tab !== 'enrollments'" [disabled]="busy" (click)="showTab('enrollments')">Solicitudes</button>
-      @if (user.role === 'admin') { <button [class.secondary]="tab !== 'users'" [disabled]="busy" (click)="showTab('users')">Usuarios</button> }
+      @if (user.role === 'admin') {
+        <button [class.secondary]="tab !== 'users'" [disabled]="busy" (click)="showTab('users')">Usuarios</button>
+        <button [class.secondary]="tab !== 'settings'" [disabled]="busy" (click)="showTab('settings')">Configuración</button>
+      }
     </nav>
     @if (error) { <p class="error" role="alert">{{error}}</p> }
     @if (feedback) { <p class="success" role="status">{{feedback}}</p> }
@@ -66,6 +69,18 @@
           </table></div>
         </section>
       }
+    } @else if (tab === 'settings') {
+      <section class="card">
+        <h2>Configuración de matrículas</h2>
+        <p>El año se aplica a las solicitudes nuevas.</p>
+        <form #yearForm class="fields" (ngSubmit)="saveEnrollmentYear(yearForm)">
+          <label>Año de matrícula
+            <input name="year" type="number" [min]="yearLimits.min" [max]="yearLimits.max" step="1"
+              [(ngModel)]="enrollmentYear" required>
+          </label>
+          <button class="align-end" [disabled]="busy">Guardar año</button>
+        </form>
+      </section>
     } @else {
       <section class="card">
         <div class="row"><h2>Usuarios del panel</h2><button [disabled]="busy" (click)="edit()">Nuevo usuario</button></div>

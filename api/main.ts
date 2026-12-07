@@ -8,7 +8,7 @@ import {resolve} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {Request, Response} from 'express';
 import {z} from 'zod';
-import {Application, benefits, caregiver, Enrollment, family, Field, formatRut, health, housing, meal, Role, rutCharacters, statuses, student, User} from '../shared/enrollment';
+import {Application, benefits, caregiver, defaultEnrollmentYear, Enrollment, enrollmentYearLimits, family, Field, formatRut, health, housing, meal, Role, rutCharacters, statuses, student, User} from '../shared/enrollment';
 import {makePdf} from './pdf';
 
 const localDate = () => new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Santiago'}).format(new Date());
@@ -34,13 +34,18 @@ function fields(definitions: Field[]) {
     return [field.key, field.required ? value : z.union([z.literal(''), value]).default('')];
   })));
 }
+const enrollmentYear = z.number().int().min(enrollmentYearLimits.min).max(enrollmentYearLimits.max);
+const studentFields = fields([...student, ...health]).refine(
+  person => person.indigenous !== 'Sí' || Boolean(person.people),
+  {path: ['people'], message: 'Indica a qué pueblo originario pertenece el estudiante.'},
+).transform((person): Application['students'][number] => ({...person, people: person.indigenous === 'Sí' ? person.people : ''}));
 const application = z.object({
-  year: z.number().int().min(2000).max(2100),
+  year: enrollmentYear,
   caregiver: fields(caregiver), family: z.array(fields(family)).max(2).refine(
     parents => new Set(parents.map(parent => parent.role)).size === parents.length,
     {message: 'Ingresa una ficha por cada progenitor.'}),
   housing: fields(housing), benefits: fields(benefits),
-  students: z.array(fields([...student, ...health])).min(1).max(12).refine(
+  students: z.array(studentFields).min(1).max(12).refine(
     students => new Set(students.map(person => rutCharacters(person.rut).replace(/^0+/, ''))).size === students.length,
     {message: 'Cada estudiante debe tener un RUT distinto.'}),
   meal: fields(meal), acknowledged: z.literal(true),
@@ -78,8 +83,10 @@ class Store {
       PRAGMA foreign_keys = ON;
       CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT, email TEXT UNIQUE, role TEXT, active INTEGER, password TEXT);
       CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id), expires INTEGER);
+      CREATE TABLE IF NOT EXISTS enrollment_settings (id INTEGER PRIMARY KEY CHECK(id = 1), year INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS enrollments (id TEXT PRIMARY KEY, submitted_at TEXT, enrollment_date TEXT, status TEXT, application TEXT);
     `);
+    this.db.prepare('INSERT OR IGNORE INTO enrollment_settings VALUES (1, ?)').run(defaultEnrollmentYear);
     this.splitExistingEnrollments();
     if (!this.db.prepare("SELECT id FROM users WHERE role = 'admin' AND active = 1").get()) {
       const admin = validate(account, {
@@ -112,12 +119,21 @@ class Store {
       throw error;
     }
   }
+  getEnrollmentYear() {
+    return Number(this.db.prepare('SELECT year FROM enrollment_settings WHERE id = 1').get()?.year);
+  }
+  setEnrollmentYear(year: number) {
+    this.db.prepare('UPDATE enrollment_settings SET year = ? WHERE id = 1').run(year);
+  }
   saveApplication(input: Application) {
     const id = randomUUID();
     const submittedAt = new Date().toISOString();
     const insert = this.db.prepare("INSERT INTO enrollments VALUES (?, ?, '', 'Pendiente', ?)");
     this.db.exec('BEGIN IMMEDIATE');
     try {
+      if (input.year !== this.getEnrollmentYear()) {
+        throw new ConflictException('El año de matrícula cambió. Revisa el año actualizado y vuelve a enviar.');
+      }
       input.students.forEach((person, index) => insert.run(index === 0 ? id : randomUUID(), submittedAt,
         JSON.stringify({...input, students: [person], submissionId: id})));
       this.db.exec('COMMIT');
@@ -187,6 +203,17 @@ class Api {
   logout(@Req() req: Request, @Res({passthrough: true}) res: Response) { this.store.session(req, res); }
   @Get('me')
   me(@Req() req: Request) { return this.store.require(req); }
+
+  @Get('settings/enrollment-year')
+  getEnrollmentYear() { return {year: this.store.getEnrollmentYear()}; }
+
+  @Patch('settings/enrollment-year')
+  setEnrollmentYear(@Req() req: Request, @Body() body: unknown) {
+    this.store.require(req, 'admin');
+    const {year} = validate(z.object({year: enrollmentYear}), body);
+    this.store.setEnrollmentYear(year);
+    return {year};
+  }
 
   @Post('enrollments')
   submit(@Body() body: unknown) {
