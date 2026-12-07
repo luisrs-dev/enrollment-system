@@ -7,7 +7,7 @@ import {provideRouter, Router, RouterLink, RouterOutlet} from '@angular/router';
 import {firstValueFrom} from 'rxjs';
 import {
   Application, benefits, caregiver, Enrollment, enrollmentYearLimits, family, Field, formatRut, health, housing,
-  meal, mealCommitments, parentRoles, recordsNotice, Role, rutCharacters, Status, statuses, student, User, Values,
+  meal, mealCommitments, mealUseCommitment, parentRoles, recordsNotice, Role, rutCharacters, Status, statuses, student, User, Values,
 } from '../../shared/enrollment';
 
 function message(error: unknown) {
@@ -102,12 +102,13 @@ class EnrollmentForm implements OnInit {
   private http = inject(HttpClient);
   readonly fields = definitions;
   readonly commitments = mealCommitments;
+  readonly mealUseNotice = mealUseCommitment;
   readonly parentFields = family.filter(field => field.key !== 'role').map(field => ({...field, required: false}));
   readonly parents: Values[] = parentRoles.map(role => ({role}));
   readonly notice = recordsNotice;
   data: Application = {
     year: 0, caregiver: {}, family: [], housing: {}, benefits: {},
-    students: [freshStudent()], meal: {}, acknowledged: false,
+    students: [freshStudent()], meal: {}, acknowledged: false, mealUseAccepted: false,
   };
   busy = false;
   error = '';

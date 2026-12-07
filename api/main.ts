@@ -48,8 +48,11 @@ const application = z.object({
   students: z.array(studentFields).min(1).max(12).refine(
     students => new Set(students.map(person => rutCharacters(person.rut).replace(/^0+/, ''))).size === students.length,
     {message: 'Cada estudiante debe tener un RUT distinto.'}),
-  meal: fields(meal), acknowledged: z.literal(true),
-});
+  meal: fields(meal), acknowledged: z.literal(true), mealUseAccepted: z.boolean().default(false),
+}).refine(
+  input => input.meal.meal !== 'Sí' || input.mealUseAccepted,
+  {path: ['mealUseAccepted'], message: 'Confirma el compromiso de uso del Programa de Alimentación Escolar.'},
+).transform(input => ({...input, mealUseAccepted: input.meal.meal === 'Sí' && input.mealUseAccepted}));
 const account = z.object({
   name: z.string().trim().min(1).max(120),
   email: z.string().trim().email().max(254).transform(value => value.toLowerCase()),

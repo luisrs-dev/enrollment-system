@@ -38,6 +38,7 @@
               <h3>Salud</h3><app-fields [fields]="fields.health" [values]="person" [readonly]="true" /></div>
           }
           <div class="subcard"><h3>Programa de Alimentación Escolar</h3><app-fields [fields]="fields.meal" [values]="record.meal" [readonly]="true" />
+            @if (record.mealUseAccepted) { <p>Compromiso de uso confirmado por el apoderado.</p> }
             <p>Recepción de documentos confirmada por el apoderado.</p></div>
         </section>
       } @else {

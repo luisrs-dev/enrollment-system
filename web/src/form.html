@@ -63,6 +63,12 @@
         <h2>Programa de Alimentación Escolar</h2>
         <app-fields [fields]="fields.meal" [values]="data.meal" />
         @if (data.meal['meal']) { <p>{{commitments[data.meal['meal'] === 'Sí' ? 0 : 1]}}</p> }
+        @if (data.meal['meal'] === 'Sí') {
+          <label class="check">
+            <input type="checkbox" name="mealUseAccepted" required [(ngModel)]="data.mealUseAccepted">
+            {{mealUseNotice}} *
+          </label>
+        }
         <p>Documentos de la escuela: <a href="http://escuelafranciscourrutia.cl/" target="_blank" rel="noopener noreferrer">PEI, reglamento de convivencia y reglamento de evaluación</a>.</p>
         <label class="check"><input type="checkbox" name="acknowledgment" required [(ngModel)]="data.acknowledged"> {{notice}} *</label>
         @if (error && data.year) { <p class="error" role="alert">{{error}}</p> }

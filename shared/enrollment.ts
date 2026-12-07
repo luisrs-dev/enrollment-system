@@ -48,11 +48,15 @@ export const benefits: Field[] = [
 ];
 export const student: Field[] = ([...nameRut,
   {key: 'birth', label: 'Fecha de nacimiento', type: 'date', required: true},
-  {key: 'grade', label: 'Curso', required: true},
+  {
+    key: 'grade', label: 'Curso', required: true,
+    options: ['Prekínder', 'Kínder', ...Array.from({length: 8}, (_, index) => (index + 1) + '° básico')],
+  },
   {key: 'nationality', label: 'Nacionalidad', required: true},
   {key: 'indigenous', label: 'Pertenece a un pueblo originario', options: yesNo},
   {key: 'people', label: '¿Cuál?'},
   {key: 'medical', label: 'Enfermedades o tratamientos', type: 'textarea'},
+  {key: 'pie', label: '¿Pertenece al Programa de Integración Escolar (PIE)?', options: yesNo},
   {key: 'support', label: 'Apoyo psicopedagógico', type: 'textarea'},
   {key: 'livesWith', label: 'Vive con', options: ['Padres', 'Uno de ellos', 'Parientes', 'No parientes']},
   {key: 'religion', label: 'Religión', options: ['Católica', 'Evangélica', 'Otra', 'Ninguna']},
@@ -70,6 +74,7 @@ export const mealCommitments = [
   'Me comprometo a que los estudiantes indicados cumplan las normas del Programa de Alimentación JUNAEB, consuman la alimentación que se les provea, respeten los protocolos COVID-19 y mantengan una disciplina adecuada.',
   'Me comprometo a enviar diariamente una colación que incluya al menos el almuerzo, respetando las normas de alimentación sana y las condiciones sanitarias de JUNAEB. Si no cumplo este compromiso, acepto que mi hijo(a) consuma su alimentación en el comedor.',
 ];
+export const mealUseCommitment = 'Me comprometo a que mi pupilo hará uso del Programa de Alimentación Escolar.';
 export const recordsNotice = 'Tomo conocimiento de que los documentos oficiales están disponibles en el sitio web de la escuela.';
 export const statuses = ['Pendiente', 'Revisada', 'Matriculada'] as const;
 export type Status = typeof statuses[number];
@@ -83,6 +88,7 @@ export interface Application {
   students: Values[];
   meal: Values;
   acknowledged: boolean;
+  mealUseAccepted?: boolean;
 }
 export interface Enrollment extends Application {
   id: string;
