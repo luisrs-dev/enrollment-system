@@ -83,7 +83,7 @@
     </form>
     <dialog #studentReview class="student-review" aria-labelledby="student-review-title" aria-describedby="student-review-help">
       <h2 id="student-review-title">Revisa a quiénes vas a matricular</h2>
-      <p id="student-review-help"><strong>{{data.students.length === 1 ? '1 estudiante' : data.students.length + ' estudiantes'}}</strong> en esta solicitud. Si falta algún hijo, agrégalo antes de confirmar.</p>
+      <p id="student-review-help"><strong>{{data.students.length === 1 ? '1 estudiante' : data.students.length + ' estudiantes'}}</strong> en esta solicitud. Si falta algún estudiante, agrégalo antes de confirmar.</p>
       <ol class="student-review-list">
         @for (person of data.students; track person) {
           <li><strong>{{person['name']}}</strong><span>{{person['grade']}}</span></li>
