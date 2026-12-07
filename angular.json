@@ -12,6 +12,7 @@
             "browser": "web/src/main.ts",
             "index": "web/src/index.html",
             "outputPath": "dist/web",
+            "assets": [{"glob": "escuela-logo.jpeg", "input": "web/public", "output": "/"}],
             "tsConfig": "web/tsconfig.json",
             "styles": [
               "web/src/styles.css"

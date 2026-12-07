@@ -5,7 +5,7 @@ Primera versión desarrollada con Angular, NestJS y SQLite. La planilla PDF se g
 ## Flujo de matrícula
 
 1. El apoderado completa el formulario público en `/`, puede agregar a varios estudiantes de su hogar y recibe un folio al enviar. Cada estudiante queda con su propio registro en el panel.
-2. El equipo escolar ingresa en `/panel`, busca solicitudes por nombre, RUT, curso o año y filtra por estado o curso.
+2. El equipo escolar ingresa en `/administracion`, busca solicitudes por nombre, RUT, curso o año y filtra por estado o curso.
 3. Desde el detalle puede revisar los antecedentes, guardar el estado y la fecha de matrícula y descargar la planilla horizontal con los espacios para firmar a mano.
 4. Una cuenta de administrador también puede crear, editar, activar o desactivar usuarios y restablecer sus contraseñas. El rol Equipo escolar tiene acceso a las solicitudes y al PDF.
 
@@ -22,7 +22,7 @@ export ADMIN_PASSWORD='reemplazar-por-una-clave-unica'
 pnpm start
 ```
 
-Abre [el formulario local](http://localhost:3000/) o [el panel](http://localhost:3000/panel). El primer inicio crea el administrador con estas variables. En los siguientes inicios se usan las cuentas guardadas en SQLite, en `data/enrollments.sqlite` por defecto. Usa `DATA_DIR` para elegir otra carpeta y `PORT` para cambiar el puerto.
+Abre [el formulario local](http://localhost:3000/) o [el panel](http://localhost:3000/administracion). El primer inicio crea el administrador con estas variables. En los siguientes inicios se usan las cuentas guardadas en SQLite, en `data/enrollments.sqlite` por defecto. Usa `DATA_DIR` para elegir otra carpeta y `PORT` para cambiar el puerto.
 
 Para trabajar con recarga del frontend, ejecuta `pnpm dev:api` con las variables del administrador en una terminal y `pnpm dev:web` en otra. El proxy de Angular dirige las solicitudes de `/api` al puerto 3000.
 

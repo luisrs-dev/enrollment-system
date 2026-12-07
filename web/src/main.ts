@@ -191,7 +191,7 @@ class Login {
     this.error = '';
     try {
       await firstValueFrom(this.http.post('/api/login', {email: this.email, password: this.password}));
-      await this.router.navigateByUrl('/panel');
+      await this.router.navigateByUrl('/administracion');
     } catch (error) {
       this.error = message(error);
     } finally {
@@ -335,8 +335,7 @@ class Dashboard implements OnInit {
   imports: [RouterLink, RouterOutlet],
   template: `
     <header class="topbar"><nav class="shell nav">
-      <a routerLink="/" class="brand"><span class="brand-mark" aria-hidden="true">M</span> Matrículas escolares</a>
-      <a routerLink="/panel" class="nav-link">Acceso al panel</a>
+      <a routerLink="/" class="brand"><img class="brand-logo" src="escuela-logo.jpeg" alt="Escuela La Quinta, Longaví" width="48" height="48"> Matrículas escolares</a>
     </nav></header>
     <router-outlet />
   `,
@@ -345,6 +344,6 @@ class App {}
 void bootstrapApplication(App, {providers: [provideHttpClient(), provideRouter([
   {path: '', component: EnrollmentForm},
   {path: 'acceso', component: Login},
-  {path: 'panel', component: Dashboard},
+  {path: 'administracion', component: Dashboard},
   {path: '**', redirectTo: ''},
 ])]});

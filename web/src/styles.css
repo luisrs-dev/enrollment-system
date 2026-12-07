@@ -19,8 +19,7 @@ main.shell { padding-bottom: 48px; }
 .nav, .row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .nav { min-height: 68px; padding-block: 10px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: #142d2a; text-decoration: none; font-weight: 750; }
-.brand-mark { display: grid; place-items: center; width: 36px; height: 36px; background: var(--primary); color: white; border-radius: 10px; }
-.nav-link { font-size: .9rem; font-weight: 650; }
+.brand-logo { width: 48px; height: 48px; object-fit: contain; flex-shrink: 0; }
 .hero { padding-block: 42px 26px; }
 .hero p:last-child { max-width: 690px; margin: 10px 0 0; color: var(--muted); }
 .eyebrow { margin: 0 0 6px; color: var(--primary); font-size: .875rem; font-weight: 750; }

@@ -78,7 +78,7 @@ export const meal: Field[] = [
   {key: 'meal', label: 'Participa en el Programa de Alimentación Escolar', options: yesNo, required: true},
 ];
 export const mealCommitments = [
-  'Me comprometo a que los estudiantes indicados cumplan las normas del Programa de Alimentación JUNAEB, consuman la alimentación que se les provea, respeten los protocolos COVID-19 y mantengan una disciplina adecuada.',
+  'Me comprometo a que los estudiantes indicados cumplan las normas del Programa de Alimentación JUNAEB, consuman la alimentación que se les provea y mantengan una disciplina adecuada.',
   'Me comprometo a enviar diariamente una colación que incluya al menos el almuerzo, respetando las normas de alimentación sana y las condiciones sanitarias de JUNAEB. Si no cumplo este compromiso, acepto que mi hijo(a) consuma su alimentación en el comedor.',
 ];
 export const mealUseCommitment = 'Me comprometo a que mi pupilo hará uso del Programa de Alimentación Escolar.';
