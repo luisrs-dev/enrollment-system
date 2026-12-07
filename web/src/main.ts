@@ -22,8 +22,8 @@ function message(error: unknown) {
   template: `
     <div class="fields">
       @for (field of fields(); track field.key) {
-        @if (readonly() || field.key !== 'people' || values()['indigenous'] === 'Sí') {
-          <label [class.wide]="field.type === 'textarea'">
+        @if (visible(field)) {
+          <label [class.wide]="field.type === 'textarea' || field.key === 'pie'">
             <span>{{field.label}}{{!readonly() && required(field) ? ' *' : ''}}</span>
             @if (readonly()) {
               <strong>{{values()[field.key] || '—'}}</strong>
@@ -64,8 +64,13 @@ class FieldsComponent {
   values = input.required<Values>();
   readonly = input(false);
 
+  visible(field: Field) {
+    return !field.requiredWhenYes || this.values()[field.requiredWhenYes] === 'Sí' ||
+      (this.readonly() && Boolean(this.values()[field.key]));
+  }
+
   required(field: Field) {
-    return field.required === true || field.key === 'people';
+    return field.required === true || Boolean(field.requiredWhenYes);
   }
 
   maskRut(event: Event, key: string) {
@@ -127,7 +132,13 @@ class EnrollmentForm implements OnInit {
       this.yearLoading = false;
     }
   }
-  async submit(form: HTMLFormElement) {
+  review(form: HTMLFormElement, dialog: HTMLDialogElement) {
+    if (!this.data.year || this.busy || dialog.open || !form.reportValidity()) return;
+    dialog.showModal();
+  }
+  async submit(form: HTMLFormElement, dialog: HTMLDialogElement) {
+    if (!dialog.open) return;
+    dialog.close();
     if (!this.data.year || !form.reportValidity() || this.busy) return;
     this.busy = true;
     this.error = '';
@@ -144,7 +155,13 @@ class EnrollmentForm implements OnInit {
       this.busy = false;
     }
   }
-  addStudent() { this.data.students.push(freshStudent()); }
+  addStudent(dialog?: HTMLDialogElement) {
+    if (this.data.students.length >= 12) return;
+    dialog?.close();
+    this.data.students.push(freshStudent());
+    const id = 'student-' + this.data.students.length;
+    requestAnimationFrame(() => document.getElementById(id)?.querySelector('input')?.focus());
+  }
 }
 
 @Component({

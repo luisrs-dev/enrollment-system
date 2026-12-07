@@ -12,7 +12,7 @@
       <h1>Formulario de matrícula</h1>
       <p>Completa los antecedentes de tu hogar y de cada estudiante que deseas matricular. Los campos con * son obligatorios.</p>
     </div>
-    <form #form (ngSubmit)="submit(form)" class="stack">
+    <form #form (ngSubmit)="review(form, studentReview)" class="stack">
       <section class="card">
         <h2>Persona que cuida al estudiante</h2>
         <div class="fields year"><label>Año de matrícula
@@ -45,19 +45,26 @@
       </section>
       <section class="card">
         <h2>Estudiantes</h2>
-        <p>Si matriculas a más de un hijo, usa «Agregar estudiante» antes de enviar la solicitud.</p>
+        <p>Completa una ficha por cada hijo que quieras matricular.</p>
         @for (person of data.students; track person; let i = $index) {
-          <div class="subcard">
+          <div class="subcard student-card" [id]="'student-' + (i + 1)">
             <div class="row"><h3>Estudiante {{i + 1}}</h3>
               @if (data.students.length > 1) { <button type="button" class="secondary" (click)="data.students.splice(i, 1)">Quitar</button> }
             </div>
             <app-fields [fields]="fields.student" [values]="person" />
             <h3>Estado de salud</h3>
-            <p>Si el estudiante no tiene alergias, enfermedades, tratamientos o apoyo psicopedagógico, escribe «No» en el campo correspondiente.</p>
+            <p>Si el estudiante no tiene alergias, escribe «No» en el campo correspondiente.</p>
             <app-fields [fields]="fields.health" [values]="person" />
           </div>
         }
-        <button type="button" class="secondary" [disabled]="data.students.length >= 12" (click)="addStudent()">Agregar estudiante</button>
+        <div class="add-student row">
+          <div>
+            <h3>¿Vas a matricular a otro hijo?</h3>
+            <p>Agrega su ficha aquí antes de continuar. Puedes incluir a todos en el mismo envío.</p>
+          </div>
+          <button type="button" [disabled]="data.students.length >= 12" (click)="addStudent()">Agregar otro estudiante</button>
+          @if (data.students.length >= 12) { <p>Alcanzaste el máximo de 12 estudiantes por solicitud.</p> }
+        </div>
       </section>
       <section class="card">
         <h2>Programa de Alimentación Escolar</h2>
@@ -72,8 +79,24 @@
         <p>Documentos de la escuela: <a href="http://escuelafranciscourrutia.cl/" target="_blank" rel="noopener noreferrer">PEI, reglamento de convivencia y reglamento de evaluación</a>.</p>
         <label class="check"><input type="checkbox" name="acknowledgment" required [(ngModel)]="data.acknowledged"> {{notice}} *</label>
         @if (error && data.year) { <p class="error" role="alert">{{error}}</p> }
-        <button class="submit" [disabled]="busy || !data.year">{{busy ? 'Enviando…' : 'Enviar solicitud'}}</button>
+        <button class="submit" [disabled]="busy || !data.year">{{busy ? 'Enviando…' : 'Revisar antes de enviar'}}</button>
       </section>
     </form>
+    <dialog #studentReview class="student-review" aria-labelledby="student-review-title" aria-describedby="student-review-help">
+      <h2 id="student-review-title">Revisa a quiénes vas a matricular</h2>
+      <p id="student-review-help"><strong>{{data.students.length === 1 ? '1 estudiante' : data.students.length + ' estudiantes'}}</strong> en esta solicitud. Si falta algún hijo, agrégalo antes de confirmar.</p>
+      <ol class="student-review-list">
+        @for (person of data.students; track person) {
+          <li><strong>{{person['name']}}</strong><span>{{person['grade']}}</span></li>
+        }
+      </ol>
+      <div class="student-review-actions">
+        <button autofocus type="button" class="secondary" (click)="studentReview.close()">Volver al formulario</button>
+        @if (data.students.length < 12) {
+          <button type="button" class="secondary" (click)="addStudent(studentReview)">Agregar otro estudiante</button>
+        }
+        <button type="button" (click)="submit(form, studentReview)">Confirmar y enviar</button>
+      </div>
+    </dialog>
   }
 </main>

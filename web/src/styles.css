@@ -68,3 +68,12 @@ th { font-size: .875rem; color: var(--muted); }
 .phone-field { display: flex; align-items: stretch; }
 .phone-prefix { display: grid; place-items: center; padding-inline: 10px; border: 1px solid #aebfbb; border-right: 0; border-radius: 8px 0 0 8px; background: #f1f6f4; }
 .phone-field input[type="tel"] { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.student-card input { scroll-margin-block: 32px; }
+.add-student { background: #edf7f3; border: 1px solid #91b5a8; border-radius: 10px; padding: 16px; }
+.add-student p { margin: 5px 0 0; }
+.student-review { width: min(620px, calc(100% - 32px)); max-height: calc(100% - 32px); border: 1px solid var(--border); border-radius: 15px; padding: clamp(16px, 4vw, 28px); color: inherit; }
+.student-review::backdrop { background: rgb(20 45 42 / 55%); }
+.student-review-list { display: grid; gap: 8px; padding-inline-start: 26px; margin-block: 18px; }
+.student-review-list li { padding: 8px 12px; border-radius: 8px; background: #f1f6f4; overflow-wrap: anywhere; }
+.student-review-list span { display: block; color: var(--muted); }
+.student-review-actions { display: flex; flex-wrap: wrap; gap: 8px; }

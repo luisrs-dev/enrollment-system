@@ -7,6 +7,7 @@ export interface Field {
   type?: 'date' | 'number' | 'tel' | 'textarea';
   options?: string[];
   required?: boolean;
+  requiredWhenYes?: string;
 }
 const yesNo = ['Sí', 'No'];
 const nameRut: Field[] = [
@@ -54,15 +55,20 @@ export const student: Field[] = ([...nameRut,
   },
   {key: 'nationality', label: 'Nacionalidad', required: true},
   {key: 'indigenous', label: 'Pertenece a un pueblo originario', options: yesNo},
-  {key: 'people', label: '¿Cuál?'},
-  {key: 'medical', label: 'Enfermedades o tratamientos', type: 'textarea'},
+  {key: 'people', label: '¿Cuál?', requiredWhenYes: 'indigenous'},
+  {key: 'hasMedical', label: 'Enfermedades o tratamientos', options: yesNo},
+  {key: 'medical', label: 'Indica las enfermedades o tratamientos', type: 'textarea', requiredWhenYes: 'hasMedical'},
   {key: 'pie', label: '¿Pertenece al Programa de Integración Escolar (PIE)?', options: yesNo},
-  {key: 'support', label: 'Apoyo psicopedagógico', type: 'textarea'},
+  {key: 'hasSupport', label: 'Apoyo psicopedagógico', options: yesNo},
+  {key: 'support', label: 'Indica el apoyo psicopedagógico', type: 'textarea', requiredWhenYes: 'hasSupport'},
   {key: 'livesWith', label: 'Vive con', options: ['Padres', 'Uno de ellos', 'Parientes', 'No parientes']},
   {key: 'religion', label: 'Religión', options: ['Católica', 'Evangélica', 'Otra', 'Ninguna']},
-] satisfies Field[]).map((field: Field) => ({...field, required: field.key !== 'people'}));
+] satisfies Field[]).map((field: Field) => ({...field, required: !field.requiredWhenYes}));
 export const health: Field[] = ([
-  {key: 'nutrition', label: 'Estado nutricional'},
+  {
+    key: 'nutrition', label: 'Estado nutricional',
+    options: ['Bajo peso', 'Normal', 'Sobrepeso', 'Obesidad', 'No lo sé'],
+  },
   ...[['hearing', 'Problemas al oído'], ['vision', 'Problemas visuales'], ['bones', 'Alteraciones a los huesos']].map(
     ([key, label]) => ({key, label, options: yesNo})),
   {key: 'allergies', label: 'Tipos de alergias'},

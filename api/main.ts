@@ -35,10 +35,14 @@ function fields(definitions: Field[]) {
   })));
 }
 const enrollmentYear = z.number().int().min(enrollmentYearLimits.min).max(enrollmentYearLimits.max);
-const studentFields = fields([...student, ...health]).refine(
-  person => person.indigenous !== 'Sí' || Boolean(person.people),
-  {path: ['people'], message: 'Indica a qué pueblo originario pertenece el estudiante.'},
-).transform((person): Application['students'][number] => ({...person, people: person.indigenous === 'Sí' ? person.people : ''}));
+const studentFields = fields([...student, ...health]).transform((person, context): Application['students'][number] => {
+  for (const {key, requiredWhenYes} of student) {
+    if (!requiredWhenYes) continue;
+    if (person[requiredWhenYes] !== 'Sí') person[key] = '';
+    else if (!person[key]) context.addIssue({code: 'custom', path: [key], message: 'Completa el detalle de la respuesta.'});
+  }
+  return person;
+});
 const application = z.object({
   year: enrollmentYear,
   caregiver: fields(caregiver), family: z.array(fields(family)).max(2).refine(
