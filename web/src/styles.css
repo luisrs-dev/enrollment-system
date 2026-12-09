@@ -44,6 +44,7 @@ textarea { resize: vertical; }
 button { cursor: pointer; min-height: 44px; padding: 8px 15px; color: #fff; background: var(--primary); border: 1px solid var(--primary); border-radius: 8px; font-weight: 700; }
 button:hover { filter: brightness(.92); }
 button:disabled { opacity: .55; cursor: default; }
+.danger { background: #fff; color: #80251f; border-color: #b76c65; }
 .secondary { background: #fff; color: var(--primary); border-color: #a4bfb7; }
 .subcard { border: 1px solid var(--border); border-radius: 10px; background: #f8fbfa; padding: 16px; margin: 12px 0; }
 .subcard .row { margin-bottom: 12px; }

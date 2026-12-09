@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import {BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post, Req, Res, UnauthorizedException} from '@nestjs/common';
+import {BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post, Req, Res, UnauthorizedException} from '@nestjs/common';
 import {NestFactory} from '@nestjs/core';
 import {NestExpressApplication} from '@nestjs/platform-express';
 import {randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash} from 'node:crypto';
@@ -311,6 +311,13 @@ class Api {
     }
     return this.store.getEnrollment(id);
   }
+  @Delete('enrollments/:id')
+  @HttpCode(204)
+  deleteEnrollment(@Req() req: Request, @Param('id') id: string) {
+    this.store.require(req);
+    const result = this.store.db.prepare('DELETE FROM enrollments WHERE id = ?').run(id);
+    if (result.changes === 0) throw new NotFoundException('Solicitud no encontrada.');
+  }
   @Get('enrollments/:id/pdf')
   pdf(@Req() req: Request, @Param('id') id: string, @Res() res: Response) {
     this.store.require(req);
@@ -363,7 +370,7 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   app.use('/api', (req: Request, res: Response, next: () => void) => {
     res.setHeader('Cache-Control', 'no-store');
-    if (['POST', 'PATCH'].includes(req.method) && (req.get('sec-fetch-site') === 'cross-site' || !req.is('application/json'))) {
+    if (['POST', 'PATCH', 'DELETE'].includes(req.method) && (req.get('sec-fetch-site') === 'cross-site' || !req.is('application/json'))) {
       res.status(403).json({message: 'La solicitud debe usar JSON desde el mismo sitio.'});
       return;
     }

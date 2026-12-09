@@ -351,6 +351,16 @@ class Dashboard implements OnInit {
       this.feedback = 'Cambios guardados.';
     });
   }
+  async deleteEnrollment(record: Enrollment) {
+    if (this.busy || !window.confirm('¿Eliminar definitivamente la solicitud de ' + record.students[0].name + '?')) return;
+    await this.run(async () => {
+      await firstValueFrom(this.http.delete('/api/enrollments/' + record.id, {body: {}}));
+      this.detail = undefined;
+      this.items = this.items.filter(item => item.id !== record.id);
+      this.feedback = 'Solicitud eliminada.';
+      window.scrollTo(0, 0);
+    });
+  }
   async download(id: string) {
     await this.run(async () => {
       const file = await firstValueFrom(this.http.get('/api/enrollments/' + id + '/pdf', {responseType: 'blob'}));

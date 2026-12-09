@@ -57,6 +57,7 @@
             <div class="row">
               <button class="secondary" [disabled]="busy" (click)="editEnrollment(record)">Editar solicitud</button>
               <button [disabled]="busy" (click)="download(record.id)">Descargar PDF</button>
+              <button type="button" class="danger" [disabled]="busy" (click)="deleteEnrollment(record)">Eliminar solicitud</button>
             </div></div>
           <h2>{{record.students[0]['name']}}</h2>
           <p>Folio de solicitud {{record.submissionId}} · Año {{record.year}} · Recibida el {{record.submittedAt | date:'dd/MM/yyyy'}}</p>
