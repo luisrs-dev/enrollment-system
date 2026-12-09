@@ -6,7 +6,7 @@ import {DatePipe} from '@angular/common';
 import {provideRouter, Router, RouterLink, RouterOutlet} from '@angular/router';
 import {firstValueFrom} from 'rxjs';
 import {
-  alternateGuardian, Application, benefits, caregiver, Enrollment, enrollmentYearLimits, family, Field, formatRut, guardian, health, housing,
+  Application, benefits, caregiver, Enrollment, enrollmentYearLimits, family, Field, formatRut, guardian, health, housing,
   meal, mealCommitments, mealUseCommitment, parentRoles, photoConsentText, recordsNotice, Role, rutCharacters, Status, statuses, student, User, Values,
 } from '../../shared/enrollment';
 
@@ -97,7 +97,7 @@ class FieldsComponent {
   }
 }
 
-const definitions = {caregiver, family, guardian, alternateGuardian, housing, benefits, student, health, meal};
+const definitions = {caregiver, family, guardian, housing, benefits, student, health, meal};
 const freshStudent = () => Object.fromEntries([...student, ...health].map(field => [field.key, '']));
 @Component({
   imports: [FieldsComponent, FormsModule],

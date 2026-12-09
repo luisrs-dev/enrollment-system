@@ -19,7 +19,6 @@ export const caregiver: Field[] = [...nameRut,
   {key: 'phone', label: 'Teléfono', type: 'tel', required: true},
 ];
 export const guardian: Field[] = [...nameRut, {key: 'phone', label: 'Teléfono', type: 'tel', required: true}];
-export const alternateGuardian: Field[] = guardian.map(field => ({...field, required: false}));
 export const photoConsentText = 'Autorizo al establecimiento a utilizar fotografías de este estudiante en sus publicaciones, incluidas sus redes sociales y su sitio web.';
 export const parentRoles = ['Padre', 'Madre'] as const;
 export const family: Field[] = [

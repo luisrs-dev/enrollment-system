@@ -39,7 +39,7 @@
               @if (record.alternateGuardian; as alternate) {
                 @if (alternate['name']) {
                   <h4>Apoderado suplente</h4>
-                  <app-fields [fields]="fields.alternateGuardian" [values]="alternate" [readonly]="true" />
+                  <app-fields [fields]="fields.guardian" [values]="alternate" [readonly]="true" />
                 }
               }
             </div>
