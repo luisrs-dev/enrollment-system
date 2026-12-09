@@ -6,10 +6,10 @@ Primera versión desarrollada con Angular, NestJS y SQLite. La planilla PDF se g
 
 1. El apoderado completa el formulario público en `/`, puede agregar a varios estudiantes de su hogar y recibe un folio al enviar. Cada estudiante queda con su propio registro en el panel.
 2. El equipo escolar ingresa en `/administracion`, busca solicitudes por nombre, RUT, curso o año y filtra por estado o curso.
-3. Desde el detalle puede revisar los antecedentes, guardar el estado y la fecha de matrícula y descargar la planilla horizontal con los espacios para firmar a mano.
+3. Desde el detalle puede revisar y corregir los antecedentes, guardar el estado y la fecha de matrícula y descargar la planilla horizontal con los espacios para firmar a mano.
 4. Una cuenta de administrador también puede crear, editar, activar o desactivar usuarios y restablecer sus contraseñas. El rol Equipo escolar tiene acceso a las solicitudes y al PDF.
 
-La fecha de matrícula se completa en el panel. Las solicitudes parten como pendientes y los datos declarados por el apoderado se conservan tal como se enviaron para su revisión. Los apoderados se registran mediante una solicitud y reciben un folio, sin tener que crear una cuenta.
+La fecha de matrícula se completa en el panel. Las solicitudes parten como pendientes y el equipo escolar puede corregir sus datos desde el detalle. Las autorizaciones y confirmaciones del apoderado se conservan como parte del registro original. Los apoderados se registran mediante una solicitud y reciben un folio, sin tener que crear una cuenta.
 
 ## Ejecutar en local
 

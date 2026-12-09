@@ -30,6 +30,9 @@ function message(error: unknown) {
             } @else if (field.options) {
               <select [(ngModel)]="values()[field.key]" [required]="required(field)">
                 <option value="">Selecciona</option>
+                @if (editingExisting() && values()[field.key] && !field.options.includes(values()[field.key])) {
+                  <option [value]="values()[field.key]">{{values()[field.key]}} (registro anterior)</option>
+                }
                 @for (option of field.options; track option) { <option [value]="option">{{option}}</option> }
               </select>
             } @else if (field.key === 'rut') {
@@ -39,9 +42,9 @@ function message(error: unknown) {
             } @else if (field.type === 'tel') {
               <span class="phone-field">
                 <span class="phone-prefix" aria-hidden="true">+569</span>
-                <input type="tel" inputmode="numeric" pattern="[0-9]{8}"
+                <input type="tel" inputmode="numeric" [attr.pattern]="editingExisting() ? null : '[0-9]{8}'"
                   placeholder="12345678" aria-label="Teléfono móvil, 8 dígitos después de +569"
-                  [value]="values()[field.key]?.slice(4) || ''"
+                  [value]="phoneInput(values()[field.key])"
                   (input)="maskPhone($event, field.key)" [required]="required(field)">
               </span>
             } @else if (field.type === 'textarea') {
@@ -63,14 +66,16 @@ class FieldsComponent {
   fields = input.required<Field[]>();
   values = input.required<Values>();
   readonly = input(false);
+  editingExisting = input(false);
 
   visible(field: Field) {
     return !field.requiredWhenYes || this.values()[field.requiredWhenYes] === 'Sí' ||
-      (this.readonly() && Boolean(this.values()[field.key]));
+      (this.readonly() && Boolean(this.values()[field.key])) ||
+      (this.editingExisting() && !this.values()[field.requiredWhenYes] && Boolean(this.values()[field.key]));
   }
 
   required(field: Field) {
-    return field.required === true || Boolean(field.requiredWhenYes);
+    return !this.editingExisting() && (field.required === true || Boolean(field.requiredWhenYes));
   }
 
   maskRut(event: Event, key: string) {
@@ -85,6 +90,10 @@ class FieldsComponent {
       control.setSelectionRange(caret, caret);
     }
     this.values()[key] = formatted;
+  }
+
+  phoneInput(value: string | undefined) {
+    return value?.startsWith('+569') ? value.slice(4) : value || '';
   }
 
   maskPhone(event: Event, key: string) {
@@ -223,6 +232,8 @@ class Dashboard implements OnInit {
   items: Summary[] = [];
   users: User[] = [];
   detail?: Enrollment;
+  enrollmentDraft?: Enrollment & {primaryGuardian: Values; alternateGuardian: Values; father: Values; mother: Values};
+  readonly parentFields = family.filter(field => field.key !== 'role');
   editing?: User & {password: string};
   query = '';
   filter: Status | '' = '';
@@ -270,6 +281,7 @@ class Dashboard implements OnInit {
       }
       this.tab = tab;
       this.detail = undefined;
+      this.enrollmentDraft = undefined;
       this.editing = undefined;
     });
   }
@@ -286,6 +298,48 @@ class Dashboard implements OnInit {
   async open(id: string) {
     await this.run(async () => {
       this.detail = await firstValueFrom(this.http.get<Enrollment>('/api/enrollments/' + id));
+      window.scrollTo(0, 0);
+    });
+  }
+  editEnrollment(record: Enrollment) {
+    const copy = structuredClone(record);
+    this.enrollmentDraft = {
+      ...copy,
+      primaryGuardian: copy.primaryGuardian ?? {},
+      alternateGuardian: copy.alternateGuardian ?? {},
+      father: copy.family.find(person => person.role === 'Padre') ?? {},
+      mother: copy.family.find(person => person.role === 'Madre') ?? {},
+    };
+    this.error = '';
+    this.feedback = '';
+    window.scrollTo(0, 0);
+  }
+  async saveEnrollment(form: HTMLFormElement) {
+    const original = this.detail;
+    const draft = this.enrollmentDraft;
+    if (!original || !draft || !form.reportValidity()) return;
+    const delta = (values: Values, previous: Values = {}) => {
+      const entries = Object.entries(values).filter(([key, value]) => value !== (previous[key] ?? ''));
+      return entries.length ? Object.fromEntries(entries) : undefined;
+    };
+    await this.run(async () => {
+      this.detail = await firstValueFrom(this.http.patch<Enrollment>('/api/enrollments/' + original.id + '/details', {
+        year: draft.year === original.year ? undefined : draft.year,
+        caregiver: delta(draft.caregiver, original.caregiver),
+        primaryGuardian: delta(draft.primaryGuardian, original.primaryGuardian),
+        alternateGuardian: delta(draft.alternateGuardian, original.alternateGuardian),
+        family: {
+          Padre: delta(draft.father, original.family.find(person => person.role === 'Padre')),
+          Madre: delta(draft.mother, original.family.find(person => person.role === 'Madre')),
+        },
+        housing: delta(draft.housing, original.housing),
+        benefits: delta(draft.benefits, original.benefits),
+        student: delta(draft.students[0], original.students[0]),
+        meal: delta(draft.meal, original.meal),
+      }));
+      this.enrollmentDraft = undefined;
+      await this.loadItems();
+      this.feedback = 'Solicitud actualizada.';
       window.scrollTo(0, 0);
     });
   }

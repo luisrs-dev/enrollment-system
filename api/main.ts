@@ -8,7 +8,7 @@ import {resolve} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {Request, Response} from 'express';
 import {z} from 'zod';
-import {Application, benefits, caregiver, defaultEnrollmentYear, Enrollment, enrollmentYearLimits, family, Field, formatRut, guardian, health, housing, meal, Role, rutCharacters, statuses, student, User} from '../shared/enrollment';
+import {Application, benefits, caregiver, defaultEnrollmentYear, Enrollment, enrollmentYearLimits, family, Field, formatRut, guardian, health, housing, meal, Role, rutCharacters, statuses, student, User, Values} from '../shared/enrollment';
 import {makePdf} from './pdf';
 
 const localDate = () => new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Santiago'}).format(new Date());
@@ -61,6 +61,26 @@ const application = z.object({
   input => input.meal.meal !== 'Sí' || input.mealUseAccepted,
   {path: ['mealUseAccepted'], message: 'Confirma el compromiso de uso del Programa de Alimentación Escolar.'},
 ).transform(input => ({...input, mealUseAccepted: input.meal.meal === 'Sí' && input.mealUseAccepted}));
+const changes = z.record(z.string()).optional();
+const enrollmentChanges = z.object({
+  year: enrollmentYear.optional(),
+  caregiver: changes, primaryGuardian: changes, alternateGuardian: changes,
+  family: z.object({Padre: changes, Madre: changes}).optional(),
+  housing: changes, benefits: changes, student: changes, meal: changes,
+}).strict();
+
+function applyFieldChanges(current: Values, patch: Values | undefined, definitions: Field[]): Values {
+  if (!patch) return current;
+  const changed = definitions.filter(field => Object.hasOwn(patch, field.key));
+  if (changed.length !== Object.keys(patch).length) throw new BadRequestException('Hay campos que no se pueden editar.');
+  const values = {...current, ...validate(fields(changed), patch)};
+  for (const {key, requiredWhenYes, label} of definitions) {
+    if (!requiredWhenYes || !(Object.hasOwn(patch, key) || Object.hasOwn(patch, requiredWhenYes))) continue;
+    if (values[requiredWhenYes] === 'Sí' && !values[key]) throw new BadRequestException('Completa el campo «' + label + '».');
+    if (values[requiredWhenYes] === 'No') values[key] = '';
+  }
+  return values;
+}
 const account = z.object({
   name: z.string().trim().min(1).max(120),
   email: z.string().trim().email().max(254).transform(value => value.toLowerCase()),
@@ -252,6 +272,43 @@ class Api {
     const input = validate(z.object({status: z.enum(statuses), enrollmentDate: z.union([date, z.literal('')])}).refine(
       value => value.status !== 'Matriculada' || Boolean(value.enrollmentDate), {path: ['enrollmentDate']}), body);
     this.store.db.prepare('UPDATE enrollments SET status = ?, enrollment_date = ? WHERE id = ?').run(input.status, input.enrollmentDate, id);
+    return this.store.getEnrollment(id);
+  }
+  @Patch('enrollments/:id/details')
+  editEnrollment(@Req() req: Request, @Param('id') id: string, @Body() body: unknown) {
+    this.store.require(req);
+    const patch = validate(enrollmentChanges, body);
+    const db = this.store.db;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const {id: recordId, status, submittedAt, enrollmentDate, ...application} = this.store.getEnrollment(id);
+      const updated = {
+        ...application,
+        year: patch.year ?? application.year,
+        caregiver: applyFieldChanges(application.caregiver, patch.caregiver, caregiver),
+        housing: applyFieldChanges(application.housing, patch.housing, housing),
+        benefits: applyFieldChanges(application.benefits, patch.benefits, benefits),
+        meal: applyFieldChanges(application.meal, patch.meal, meal),
+        students: [applyFieldChanges(application.students[0], patch.student, [...student, ...health])],
+        primaryGuardian: patch.primaryGuardian ? applyFieldChanges(application.primaryGuardian ?? {}, patch.primaryGuardian, guardian) : application.primaryGuardian,
+        alternateGuardian: patch.alternateGuardian ? applyFieldChanges(application.alternateGuardian ?? {}, patch.alternateGuardian, guardian) : application.alternateGuardian,
+        family: [...application.family],
+      };
+      for (const role of ['Padre', 'Madre'] as const) {
+        const parentPatch = patch.family?.[role];
+        if (!parentPatch) continue;
+        const index = updated.family.findIndex(person => person.role === role);
+        const parent = applyFieldChanges(updated.family[index] ?? {role}, parentPatch, family.filter(field => field.key !== 'role'));
+        if (!parent.name) throw new BadRequestException('Completa el nombre en la ficha de ' + role.toLowerCase() + '.');
+        if (index === -1) updated.family.push(parent);
+        else updated.family[index] = parent;
+      }
+      db.prepare('UPDATE enrollments SET application = ? WHERE id = ?').run(JSON.stringify(updated), recordId);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
     return this.store.getEnrollment(id);
   }
   @Get('enrollments/:id/pdf')

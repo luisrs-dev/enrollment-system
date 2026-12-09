@@ -11,13 +11,53 @@
         <button [class.secondary]="tab !== 'settings'" [disabled]="busy" (click)="showTab('settings')">Configuración</button>
       }
     </nav>
-    @if (error) { <p class="error" role="alert">{{error}}</p> }
+    @if (error && !enrollmentDraft) { <p class="error" role="alert">{{error}}</p> }
     @if (feedback) { <p class="success" role="status">{{feedback}}</p> }
     @if (tab === 'enrollments') {
-      @if (detail; as record) {
+      @if (enrollmentDraft; as draft) {
+        <form #editForm class="card" (ngSubmit)="saveEnrollment(editForm)">
+          <h2>Editar solicitud</h2>
+          <div class="fields year"><label>Año de matrícula
+            <input name="year" type="number" [min]="yearLimits.min" [max]="yearLimits.max" step="1" required [(ngModel)]="draft.year">
+          </label></div>
+          <div class="subcard"><h3>Estudiante</h3>
+            <app-fields [fields]="fields.student" [values]="draft.students[0]" [editingExisting]="true" />
+            <h3>Salud</h3>
+            <app-fields [fields]="fields.health" [values]="draft.students[0]" [editingExisting]="true" />
+          </div>
+          <div class="subcard"><h3>Persona que cuida al estudiante</h3>
+            <app-fields [fields]="fields.caregiver" [values]="draft.caregiver" [editingExisting]="true" />
+          </div>
+          <div class="subcard"><h3>Calidad de apoderado</h3>
+            <h4>Apoderado titular</h4><app-fields [fields]="fields.guardian" [values]="draft.primaryGuardian" [editingExisting]="true" />
+            <h4>Apoderado suplente</h4><app-fields [fields]="fields.guardian" [values]="draft.alternateGuardian" [editingExisting]="true" />
+          </div>
+          <div class="subcard"><h3>Antecedentes de la familia</h3>
+            <h4>Padre</h4><app-fields [fields]="parentFields" [values]="draft.father" [editingExisting]="true" />
+            <h4>Madre</h4><app-fields [fields]="parentFields" [values]="draft.mother" [editingExisting]="true" />
+          </div>
+          <div class="subcard"><h3>Vivienda</h3>
+            <app-fields [fields]="fields.housing" [values]="draft.housing" [editingExisting]="true" />
+          </div>
+          <div class="subcard"><h3>Antecedentes del hogar</h3>
+            <app-fields [fields]="fields.benefits" [values]="draft.benefits" [editingExisting]="true" />
+          </div>
+          <div class="subcard"><h3>Programa de Alimentación Escolar</h3>
+            <app-fields [fields]="fields.meal" [values]="draft.meal" [editingExisting]="true" />
+          </div>
+          @if (error) { <p class="error" role="alert">{{error}}</p> }
+          <div class="actions">
+            <button [disabled]="busy">Guardar solicitud</button>
+            <button type="button" class="secondary" [disabled]="busy" (click)="enrollmentDraft = undefined; error = ''">Cancelar</button>
+          </div>
+        </form>
+      } @else if (detail; as record) {
         <section class="card">
           <div class="row"><button class="secondary" [disabled]="busy" (click)="detail = undefined">Volver a solicitudes</button>
-            <button [disabled]="busy" (click)="download(record.id)">Descargar PDF</button></div>
+            <div class="row">
+              <button class="secondary" [disabled]="busy" (click)="editEnrollment(record)">Editar solicitud</button>
+              <button [disabled]="busy" (click)="download(record.id)">Descargar PDF</button>
+            </div></div>
           <h2>{{record.students[0]['name']}}</h2>
           <p>Folio de solicitud {{record.submissionId}} · Año {{record.year}} · Recibida el {{record.submittedAt | date:'dd/MM/yyyy'}}</p>
           <form class="fields" (ngSubmit)="saveDetail(record)">
