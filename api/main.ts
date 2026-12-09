@@ -8,7 +8,7 @@ import {resolve} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {Request, Response} from 'express';
 import {z} from 'zod';
-import {Application, benefits, caregiver, defaultEnrollmentYear, Enrollment, enrollmentYearLimits, family, Field, formatRut, health, housing, meal, Role, rutCharacters, statuses, student, User} from '../shared/enrollment';
+import {alternateGuardian, Application, benefits, caregiver, defaultEnrollmentYear, Enrollment, enrollmentYearLimits, family, Field, formatRut, guardian, health, housing, meal, Role, rutCharacters, statuses, student, User} from '../shared/enrollment';
 import {makePdf} from './pdf';
 
 const localDate = () => new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Santiago'}).format(new Date());
@@ -50,8 +50,13 @@ const application = z.object({
   caregiver: fields(caregiver), family: z.array(fields(family)).max(2).refine(
     parents => new Set(parents.map(parent => parent.role)).size === parents.length,
     {message: 'Ingresa una ficha por cada progenitor.'}),
+  primaryGuardian: fields(guardian),
+  alternateGuardian: fields(alternateGuardian).refine(
+    person => Object.values(person).every(Boolean) || Object.values(person).every(value => !value),
+    {message: 'Completa el nombre, RUT y teléfono del apoderado suplente.'},
+  ).optional(),
   housing: fields(housing), benefits: fieldsWithConditionalDetails(benefits),
-  students: z.array(fieldsWithConditionalDetails([...student, ...health])).min(1).max(12).refine(
+  students: z.array(fieldsWithConditionalDetails([...student, ...health, {key: 'photoConsent', label: 'Autorización de fotografías', options: ['Sí', 'No']}])).min(1).max(12).refine(
     students => new Set(students.map(person => rutCharacters(person.rut).replace(/^0+/, ''))).size === students.length,
     {message: 'Cada estudiante debe tener un RUT distinto.'}),
   meal: fields(meal), acknowledged: z.literal(true), mealUseAccepted: z.boolean().default(false),

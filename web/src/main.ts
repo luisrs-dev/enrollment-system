@@ -6,8 +6,8 @@ import {DatePipe} from '@angular/common';
 import {provideRouter, Router, RouterLink, RouterOutlet} from '@angular/router';
 import {firstValueFrom} from 'rxjs';
 import {
-  Application, benefits, caregiver, Enrollment, enrollmentYearLimits, family, Field, formatRut, health, housing,
-  meal, mealCommitments, mealUseCommitment, parentRoles, recordsNotice, Role, rutCharacters, Status, statuses, student, User, Values,
+  alternateGuardian, Application, benefits, caregiver, Enrollment, enrollmentYearLimits, family, Field, formatRut, guardian, health, housing,
+  meal, mealCommitments, mealUseCommitment, parentRoles, photoConsentText, recordsNotice, Role, rutCharacters, Status, statuses, student, User, Values,
 } from '../../shared/enrollment';
 
 function message(error: unknown) {
@@ -97,7 +97,7 @@ class FieldsComponent {
   }
 }
 
-const definitions = {caregiver, family, housing, benefits, student, health, meal};
+const definitions = {caregiver, family, guardian, alternateGuardian, housing, benefits, student, health, meal};
 const freshStudent = () => Object.fromEntries([...student, ...health].map(field => [field.key, '']));
 @Component({
   imports: [FieldsComponent, FormsModule],
@@ -111,8 +111,9 @@ class EnrollmentForm implements OnInit {
   readonly parentFields = family.filter(field => field.key !== 'role').map(field => ({...field, required: false}));
   readonly parents: Values[] = parentRoles.map(role => ({role}));
   readonly notice = recordsNotice;
-  data: Application = {
-    year: 0, caregiver: {}, family: [], housing: {}, benefits: {},
+  readonly photoConsentText = photoConsentText;
+  data: Application & {primaryGuardian: Values; alternateGuardian: Values} = {
+    year: 0, caregiver: {}, family: [], primaryGuardian: {}, alternateGuardian: {}, housing: {}, benefits: {},
     students: [freshStudent()], meal: {}, acknowledged: false, mealUseAccepted: false,
   };
   busy = false;
@@ -145,6 +146,7 @@ class EnrollmentForm implements OnInit {
     try {
       this.receipt = (await firstValueFrom(this.http.post<{id: string}>('/api/enrollments', {
         ...this.data,
+        students: this.data.students.map(person => ({...person, photoConsent: person['photoConsent'] || 'No'})),
         family: this.parents.filter(parent => this.parentFields.some(field => parent[field.key]?.trim())),
       }))).id;
       window.scrollTo(0, 0);

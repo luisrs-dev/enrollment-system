@@ -18,6 +18,9 @@ export const caregiver: Field[] = [...nameRut,
   {key: 'address', label: 'Dirección', required: true},
   {key: 'phone', label: 'Teléfono', type: 'tel', required: true},
 ];
+export const guardian: Field[] = [...nameRut, {key: 'phone', label: 'Teléfono', type: 'tel', required: true}];
+export const alternateGuardian: Field[] = guardian.map(field => ({...field, required: false}));
+export const photoConsentText = 'Autorizo al establecimiento a utilizar fotografías de este estudiante en sus publicaciones, incluidas sus redes sociales y su sitio web.';
 export const parentRoles = ['Padre', 'Madre'] as const;
 export const family: Field[] = [
   {key: 'role', label: 'Parentesco', options: [...parentRoles], required: true},
@@ -45,7 +48,7 @@ export const housing: Field[] = ([
 export const benefits: Field[] = [
   {key: 'restraining', label: 'Orden de alejamiento', options: yesNo},
   {key: 'against', label: '¿De quién?', requiredWhenYes: 'restraining'},
-  {key: 'sename', label: 'Programa de Sename', options: yesNo},
+  {key: 'protection', label: 'Programa de protección', options: ['Mejor Niñez', 'PRM', 'Otros', 'Ninguno']},
 ];
 export const student: Field[] = ([...nameRut,
   {key: 'birth', label: 'Fecha de nacimiento', type: 'date', required: true},
@@ -90,6 +93,8 @@ export interface Application {
   year: number;
   caregiver: Values;
   family: Values[];
+  primaryGuardian?: Values;
+  alternateGuardian?: Values;
   housing: Values;
   benefits: Values;
   students: Values[];

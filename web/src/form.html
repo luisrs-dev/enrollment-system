@@ -35,6 +35,18 @@
         }
       </section>
       <section class="card">
+        <h2>Calidad de apoderado</h2>
+        <div class="subcard">
+          <h3>Apoderado titular</h3>
+          <app-fields [fields]="fields.guardian" [values]="data.primaryGuardian" />
+        </div>
+        <div class="subcard">
+          <h3>Apoderado suplente</h3>
+          <p>Si designas un suplente, completa sus tres datos.</p>
+          <app-fields [fields]="fields.alternateGuardian" [values]="data.alternateGuardian" />
+        </div>
+      </section>
+      <section class="card">
         <h2>Situación de vivienda</h2>
         <p>Si no usa transporte escolar, escribe «No aplica» en el recorrido.</p>
         <app-fields [fields]="fields.housing" [values]="data.housing" />
@@ -54,6 +66,12 @@
             <app-fields [fields]="fields.student" [values]="person" />
             <h3>Estado de salud</h3>
             <app-fields [fields]="fields.health" [values]="person" />
+            <h3>Autorización de fotografías</h3>
+            <label class="check">
+              <input type="checkbox" [ngModel]="person['photoConsent'] === 'Sí'" [ngModelOptions]="{standalone: true}"
+                (ngModelChange)="person['photoConsent'] = $event ? 'Sí' : 'No'">
+              {{photoConsentText}}
+            </label>
           </div>
         }
         <div class="add-student row">

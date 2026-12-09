@@ -61,7 +61,8 @@ export function makePdf(record: Enrollment) {
     {columns: [
       'Orden de alejamiento: ' + benefits.restraining,
       '¿De quién? ' + benefits.against,
-      'Programa de Sename: ' + benefits.sename,
+      benefits.protection ? 'Programa de protección: ' + benefits.protection :
+        benefits.sename ? 'Programa de Sename: ' + benefits.sename : 'Programa de protección:',
     ], bold: true, columnGap: 8, margin: [0, 0, 0, 15]},
     table(['N.º', 'NOMBRES Y APELLIDOS', 'RUT', 'FECHA NACIMIENTO', 'CURSO', 'NACIONALIDAD', 'PUEBLO ORIGINARIO', 'ANTECEDENTES DE SALUD', 'PSICOPEDAGÓGICOS', 'EL ESTUDIANTE VIVE CON', 'RELIGIÓN'],
       [16, '*', 61, 53, 32, 62, 64, '*', 75, 63, 48],

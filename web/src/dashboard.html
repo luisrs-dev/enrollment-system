@@ -31,11 +31,28 @@
           @for (person of record.family; track $index) {
             <div class="subcard"><h3>Familiar</h3><app-fields [fields]="fields.family" [values]="person" [readonly]="true" /></div>
           }
+          @if (record.primaryGuardian; as guardian) {
+            <div class="subcard">
+              <h3>Calidad de apoderado</h3>
+              <h4>Apoderado titular</h4>
+              <app-fields [fields]="fields.guardian" [values]="guardian" [readonly]="true" />
+              @if (record.alternateGuardian; as alternate) {
+                @if (alternate['name']) {
+                  <h4>Apoderado suplente</h4>
+                  <app-fields [fields]="fields.alternateGuardian" [values]="alternate" [readonly]="true" />
+                }
+              }
+            </div>
+          }
           <div class="subcard"><h3>Vivienda</h3><app-fields [fields]="fields.housing" [values]="record.housing" [readonly]="true" /></div>
-          <div class="subcard"><h3>Antecedentes del hogar</h3><app-fields [fields]="fields.benefits" [values]="record.benefits" [readonly]="true" /></div>
+          <div class="subcard"><h3>Antecedentes del hogar</h3><app-fields [fields]="fields.benefits" [values]="record.benefits" [readonly]="true" />
+            @if (!record.benefits['protection'] && record.benefits['sename']) { <p>Programa de Sename (registro anterior) · {{record.benefits['sename']}}</p> }
+          </div>
           @for (person of record.students; track $index) {
             <div class="subcard"><h3>{{person['name']}}</h3><app-fields [fields]="fields.student" [values]="person" [readonly]="true" />
-              <h3>Salud</h3><app-fields [fields]="fields.health" [values]="person" [readonly]="true" /></div>
+              <h3>Salud</h3><app-fields [fields]="fields.health" [values]="person" [readonly]="true" />
+              <p><strong>Autorización de fotografías</strong> · {{person['photoConsent'] || 'Sin registro'}}</p>
+            </div>
           }
           <div class="subcard"><h3>Programa de Alimentación Escolar</h3><app-fields [fields]="fields.meal" [values]="record.meal" [readonly]="true" />
             @if (record.mealUseAccepted) { <p>Compromiso de uso confirmado por el apoderado.</p> }
