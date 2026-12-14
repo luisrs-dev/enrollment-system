@@ -1,6 +1,8 @@
 import PdfPrinter from 'pdfmake';
 import {Content, TableCell} from 'pdfmake/interfaces';
-import {Enrollment, mealCommitments, parentRoles, recordsNotice, Values} from '../shared/enrollment';
+import {existsSync} from 'node:fs';
+import {join} from 'node:path';
+import {Enrollment, Values, mealCommitments, mealUseCommitment, recordsNotice, photoConsentText} from '../shared/enrollment';
 
 const fonts: Record<string, string> = require('pdfmake/build/vfs_fonts');
 const font = (file: string) => Buffer.from(fonts[file], 'base64');
@@ -8,92 +10,124 @@ const printer = new PdfPrinter({Roboto: {
   normal: font('Roboto-Regular.ttf'), bold: font('Roboto-Medium.ttf'),
   italics: font('Roboto-Italic.ttf'), bolditalics: font('Roboto-MediumItalic.ttf'),
 }});
-const green = '#779D34';
-const date = (value: string) => value ? value.split('-').reverse().join('-') : '';
-const mark = (actual: string, expected: string) => actual === expected ? 'X' : '';
-const section = (text: string): Content => ({text, bold: true, color: green, margin: [0, 10, 0, 3]});
-const table = (labels: string[], widths: (number | '*')[], rows: TableCell[][]): Content => ({
-  fontSize: 8,
-  table: {
-    headerRows: 1, keepWithHeaderRows: 1, dontBreakRows: true, widths,
-    body: [labels.map(text => ({text, bold: true, fontSize: 7.4})), ...rows],
-  },
-  layout: {
-    hLineWidth: () => 0.55, vLineWidth: () => 0.55,
-    paddingLeft: () => 4, paddingRight: () => 4, paddingTop: () => 4, paddingBottom: () => 4,
-  },
-});
-const select = (values: Values, keys: string[]) => keys.map(key => values[key] || '');
-const blank = (count: number) => Array<string>(count).fill(' ');
-const fillRows = (rows: TableCell[][], columns: number, minimum: number) =>
-  [...rows, ...Array.from({length: Math.max(0, minimum - rows.length)}, () => blank(columns))];
+
+const logo = join(__dirname, '../../web/browser/escuela-logo.jpeg');
+const teal = '#006961', muted = '#486176', ink = '#142F46';
+const display = (value?: string) => value?.replace(/\s+/g, ' ').trim() || 'Sin registro';
+const date = (value?: string) => value?.split('-').reverse().join('-');
+const answer = (value?: boolean) => value == null ? 'Sin registro' : value ? 'Sí' : 'No';
+const pair = (first?: string, second?: string) => [display(first), display(second)].join('  ·  ');
+const detail = (flag?: string, value?: string) => [flag, value].filter(Boolean).join(', ');
+const text = (value: string, fontSize = 9, bold = false, color = ink) => ({text: value, fontSize, bold, color});
+
+function row(fields: Record<string, string | undefined>): Content {
+  return {
+    columns: Object.entries(fields).map(([label, value]) => ({
+      stack: [text(label, 8, false, muted), text(display(value), 9.3, true)],
+    })),
+    columnGap: 7, margin: [6, 5, 6, 0],
+  };
+}
+
+function table(widths: (number | '*')[], rows: string[][], heading = false): Content {
+  const body: TableCell[][] = rows.map((cells, i) => cells.map(value => ({
+    ...text(display(value), heading ? 10 : i ? 9 : 8.3, heading || !i, heading ? teal : i ? ink : muted),
+    fillColor: heading ? '#D9EFEA' : i % 2 ? '#FFFFFF' : '#F1F5F8',
+  })));
+  return {
+    margin: [0, heading ? 9 : 2, 0, 0],
+    table: {widths, body, headerRows: heading ? 0 : 1, dontBreakRows: true},
+    layout: {
+      hLineWidth: () => 0, vLineWidth: () => 0,
+      paddingLeft: () => 6, paddingRight: () => 4, paddingTop: () => 3, paddingBottom: () => 3,
+    },
+  };
+}
+
+function section(title: string, ...rows: Content[]): Content {
+  return {stack: [table(['*'], [[title]], true), ...rows], unbreakable: true};
+}
+
+function note(label: string, value: string): Content {
+  return {
+    columns: [{width: 86, ...text(label, 8.5, true, teal)}, text(display(value))],
+    margin: [6, 5, 5, 0],
+  };
+}
+
+function familyTable(parents: Values[]): Content {
+  const line = (label: string, read: (person: Values) => string) => [label, ...parents.map(read)];
+  return table([108, ...parents.map(() => '*' as const)], [
+    ['Datos', ...parents.map(p => p.role)],
+    line('Nombre y RUT', p => pair(p.name, p.rut)),
+    line('Nacimiento y estado civil', p => pair(date(p.birth), p.civil)),
+    line('Escolaridad y ocupación', p => pair(p.schooling, p.occupation)),
+    line('Teléfono', p => p.phone),
+    line('Dirección', p => p.address),
+  ]);
+}
+
+function studentSheet(record: Enrollment, p: Values): Content[] {
+  const {caregiver, housing: h, benefits: b, family} = record;
+  const primary = record.primaryGuardian ?? family.find(person => person.role === 'Apoderado');
+  const alternate = record.alternateGuardian ?? family.find(person => person.role === 'Apoderado suplente');
+  const contact = (role: string, person: Values = {}) => [role, person.name, person.rut, person.phone];
+  const parents = ['Madre', 'Padre'].map(role => family.find(person => person.role === role) ?? {role});
+  const legacy = family.filter(person => !['Madre', 'Padre'].includes(person.role));
+  const meal = record.meal.meal;
+  const submitted = new Date(record.submittedAt).toLocaleDateString('es-CL', {timeZone: 'America/Santiago'});
+  return [
+    {columns: [
+      ...(existsSync(logo) ? [{image: logo, width: 43}] : []),
+      {stack: [
+        text('Ficha de matrícula ' + record.year, 19, true),
+        text(`Envío  ${submitted}   /   Matrícula  ${date(record.enrollmentDate) || '—'}   /   ${record.status}`, 8.5, false, muted),
+      ], margin: [10, 2, 0, 0]},
+      {width: 170, alignment: 'right', stack: [
+        text('FOLIO DE SOLICITUD', 8, true, teal),
+        text(record.submissionId || record.id, 8),
+      ], margin: [0, 6, 0, 0]},
+    ]},
+    section('01    Estudiante',
+      row({'Nombre completo': p.name, RUT: p.rut, 'Fecha de nacimiento': date(p.birth), Curso: p.grade}),
+      row({Nacionalidad: p.nationality, 'Pueblo originario': detail(p.indigenous, p.people), 'Vive con': p.livesWith, Religión: p.religion}),
+      row({'Integración escolar (PIE)': p.pie, 'Apoyo psicopedagógico': detail(p.hasSupport, p.support)})),
+    section('02    Estado de salud',
+      row({'Estado nutricional': p.nutrition, 'Problemas al oído': p.hearing, 'Problemas visuales': p.vision, 'Alteraciones óseas': p.bones}),
+      row({'Enfermedades o tratamientos': detail(p.hasMedical, p.medical), Alergias: detail(p.hasAllergies, p.allergies)})),
+    section('03    Cuidado y apoderados',
+      table([100, '*', 86, 95], [
+        ['Responsabilidad', 'Nombre completo', 'RUT', 'Teléfono'],
+        contact('Persona cuidadora', caregiver), contact('Apoderado titular', primary), contact('Apoderado suplente', alternate),
+      ]),
+      note('Dirección de cuidado', caregiver.address)),
+    section('04    Antecedentes familiares', familyTable(parents)),
+    ...(legacy.length ? [section('Antecedentes familiares adicionales', familyTable(legacy))] : []),
+    section('05    Vivienda y protección',
+      row({Tenencia: h.tenure, Material: h.material, Dormitorios: h.rooms, Camas: h.beds}),
+      row({Electricidad: h.power, Agua: h.water, 'Eliminación de excretas': h.sewage, 'Transporte escolar': h.transport}),
+      row({'Orden de alejamiento': b.restraining, '¿De quién?': b.against || (b.restraining === 'No' ? 'No aplica' : ''),
+        'Programa de protección': b.protection || b.sename})),
+    section('06    Autorizaciones y compromisos',
+      note('Fotografías  ·  ' + display(p.photoConsent), photoConsentText),
+      note('Alimentación  ·  ' + display(meal), meal === 'Sí' ? mealCommitments[0] : meal === 'No' ? mealCommitments[1] : 'Sin registro'),
+      ...(meal === 'Sí' || record.mealUseAccepted ? [note('Uso del PAE  ·  ' + answer(record.mealUseAccepted), mealUseCommitment)] : []),
+      note('Documentos  ·  ' + answer(record.acknowledged), recordsNotice + ' PEI, reglamento de convivencia y reglamento de evaluación.'),
+      {columns: ['Nombre y firma del responsable de matrícula', 'Firma del apoderado'].map(label => ({
+        stack: [
+          {canvas: [{type: 'line' as const, x1: 0, x2: 235, y1: 0, y2: 0, lineColor: muted, lineWidth: 0.6}]},
+          {...text(label, 8.5, true), alignment: 'center' as const, marginTop: 5},
+        ],
+      })), columnGap: 30, margin: [15, 49, 15, 0]}),
+  ];
+}
 
 export function makePdf(record: Enrollment) {
-  const {caregiver, housing, benefits, students} = record;
-  const familyRows = [...parentRoles, ...['Apoderado', 'Apoderado suplente'].filter(
-    role => record.family.some(person => person.role === role),
-  )].flatMap(role => {
-    const matches = record.family.filter(person => person.role === role);
-    return (matches.length ? matches : [{}]).map(person => [
-      {text: [{text: role.toUpperCase() + ': ', bold: true}, person.name || '']},
-      person.rut || '', date(person.birth), ...select(person, ['schooling', 'occupation', 'civil', 'phone', 'address']),
-    ]);
-  });
-  const content: Content[] = [
-    {text: 'PLANILLA DE MATRÍCULA ' + record.year, alignment: 'center', bold: true, fontSize: 14, margin: [0, 0, 0, 12]},
-    {columns: [
-      {width: '*', text: [{text: '1.- NOMBRE COMPLETO DE LA PERSONA QUE LO CUIDA:  ', bold: true}, caregiver.name]},
-      {width: 92, text: 'RUT:  ' + caregiver.rut},
-      {width: 175, text: 'DIRECCIÓN:  ' + caregiver.address},
-      {width: 118, text: 'FONO:  ' + caregiver.phone},
-    ], columnGap: 7},
-    {text: 'FECHA DE MATRÍCULA:  ' + date(record.enrollmentDate), bold: true, margin: [0, 10, 0, 7]},
-    {text: '2.- ANTECEDENTES DE LA FAMILIA:', bold: true, margin: [0, 0, 0, 7]},
-    table(['NOMBRES Y APELLIDOS', 'RUT', 'FECHA DE NACIMIENTO', 'NIVEL DE ESCOLARIDAD', 'OCUPACIÓN', 'ESTADO CIVIL', 'TELÉFONO', 'DIRECCIÓN'],
-      ['*', 74, 64, 91, 88, 74, 68, 105], familyRows),
-    section('3.- SITUACIÓN DE VIVIENDA DE RESIDENCIA DEL ESTUDIANTE:'),
-    table(['PROPIA', 'ARRENDADA', 'CEDIDA', 'LADRILLO', 'ADOBE', 'MADERA', 'Nº DORM.', 'Nº CAMAS', 'TIPO DE LUZ', 'DISTRIBUCIÓN DE AGUA', 'ELIMINACIÓN EXCRETAS', 'RECORRIDO TRANSPORTE'],
-      [33, 54, 33, 45, 34, 39, 44, 45, 66, '*', '*', '*'],
-      [[mark(housing.tenure, 'Propia'), mark(housing.tenure, 'Arrendada'), housing.tenure === 'Otra' ? 'Otra' : mark(housing.tenure, 'Cedida'),
-        mark(housing.material, 'Ladrillo'), mark(housing.material, 'Adobe'), housing.material === 'Otro' ? 'Otro' : mark(housing.material, 'Madera'),
-        ...select(housing, ['rooms', 'beds', 'power', 'water', 'sewage', 'transport'])]]),
-    section('4.- ANTECEDENTES DE CADA ESTUDIANTE DEL NÚCLEO FAMILIAR MATRICULADO EN EL ESTABLECIMIENTO:'),
-    {columns: [
-      'Orden de alejamiento: ' + benefits.restraining,
-      '¿De quién? ' + benefits.against,
-      benefits.protection ? 'Programa de protección: ' + benefits.protection :
-        benefits.sename ? 'Programa de Sename: ' + benefits.sename : 'Programa de protección:',
-    ], bold: true, columnGap: 8, margin: [0, 0, 0, 15]},
-    table(['N.º', 'NOMBRES Y APELLIDOS', 'RUT', 'FECHA NACIMIENTO', 'CURSO', 'NACIONALIDAD', 'PUEBLO ORIGINARIO', 'ANTECEDENTES DE SALUD', 'PSICOPEDAGÓGICOS', 'EL ESTUDIANTE VIVE CON', 'RELIGIÓN'],
-      [16, '*', 61, 53, 32, 62, 64, '*', 75, 63, 48],
-      fillRows(students.map((person, index) => [
-        String(index + 1), person.name, person.rut, date(person.birth), person.grade, person.nationality,
-        [person.indigenous, person.people].filter(Boolean).join(' - '), ...select(person, ['medical', 'support', 'livesWith', 'religion']),
-      ]), 11, 3)),
-    {...section('PROBLEMAS DE SALUD DE CADA ESTUDIANTE DEL NÚCLEO FAMILIAR MATRICULADO EN EL ESTABLECIMIENTO:') as object, pageBreak: 'before'} as Content,
-    table(['NOMBRE DEL ESTUDIANTE', 'Estado nutricional', 'Problemas al oído', 'Problemas visuales', 'Alteraciones a los huesos', 'Tipos de alergias'],
-      ['*', 82, 76, 92, 112, '*'],
-      fillRows(students.map(person => [person.name, ...select(person, ['nutrition', 'hearing', 'vision', 'bones', 'allergies'])]), 6, 2)),
-    section('PROGRAMA DE ALIMENTACIÓN ESCOLAR (Selecciona una opción marcando X):'),
-    {table: {
-      widths: [16, 22, '*', 120],
-      dontBreakRows: true,
-      body: [
-        [{text: '', colSpan: 3}, '', '', {text: 'FIRMA', alignment: 'center'}],
-        [mark(record.meal.meal, 'Sí'), 'SÍ', mealCommitments[0], {text: '', rowSpan: 2}],
-        [mark(record.meal.meal, 'No'), 'NO', mealCommitments[1], ''],
-        [{text: '', colSpan: 2}, '', {stack: [
-          recordsNotice,
-          {text: 'escuelafranciscourrutia.cl', link: 'http://escuelafranciscourrutia.cl/', color: '#1543A4'},
-          ' - Extracto PEI\n - Extracto Reglamento interno de convivencia escolar\n - Extracto Reglamento de Evaluación',
-        ], margin: [0, 0, 0, 48]}, ''],
-      ],
-    }, layout: {hLineWidth: () => 0.55, vLineWidth: () => 0.55}},
-    {columns: ['NOMBRE Y FIRMA DEL RESPONSABLE DE LA MATRÍCULA', 'FIRMA APODERADO'], bold: true,
-      alignment: 'center', margin: [0, 68, 0, 0], unbreakable: true},
-  ];
+  const content: Content[] = record.students.map((person, index) => ({
+    stack: studentSheet(record, person), pageBreak: index ? 'before' : undefined,
+  }));
   return printer.createPdfKitDocument({
-    pageSize: 'A4', pageOrientation: 'landscape', pageMargins: [25, 25, 25, 25],
-    defaultStyle: {font: 'Roboto', fontSize: 9}, content,
+    pageSize: 'A4', pageMargins: [29, 22, 29, 22],
+    defaultStyle: {font: 'Roboto', lineHeight: 1.08}, content,
   });
 }
