@@ -6,6 +6,7 @@
     </div>
     <nav class="tabs" aria-label="Secciones del panel">
       <button [class.secondary]="tab !== 'enrollments'" [disabled]="busy" (click)="showTab('enrollments')">Solicitudes</button>
+      <button [class.secondary]="tab !== 'printing'" [disabled]="busy" (click)="showTab('printing')">Impresiones</button>
       @if (user.role === 'admin') {
         <button [class.secondary]="tab !== 'users'" [disabled]="busy" (click)="showTab('users')">Usuarios</button>
         <button [class.secondary]="tab !== 'settings'" [disabled]="busy" (click)="showTab('settings')">Configuración</button>
@@ -128,6 +129,63 @@
           </table></div>
         </section>
       }
+    } @else if (tab === 'printing') {
+      <section class="card">
+        <h2>Impresión de fichas de matrícula</h2>
+        <div class="fields filters">
+          <label>Año de matrícula<select [disabled]="busy" [ngModel]="printYear" (ngModelChange)="printYear = $event; printGrade = ''; resetPrint()">
+            @for (year of printYears; track year) { <option [ngValue]="year">{{year}}</option> }
+          </select></label>
+          <label>Curso<select [disabled]="busy" [ngModel]="printGrade" (ngModelChange)="printGrade = $event; resetPrint()">
+            <option value="">Selecciona un curso</option>
+            @for (course of printGrades; track course) { <option [value]="course">{{course}}</option> }
+          </select></label>
+          <label>Estado<select [disabled]="busy" [ngModel]="printStatus" (ngModelChange)="printStatus = $event; resetPrint()">
+            <option value="">Todos</option>
+            @for (status of statuses; track status) { <option [value]="status">{{status}}</option> }
+          </select></label>
+          <label>Buscar estudiante<input type="search" [disabled]="busy || !printGrade" [(ngModel)]="printQuery" placeholder="Nombre o RUT"></label>
+        </div>
+        @if (printGrade) {
+          @let visible = printRows;
+          <div class="row subcard">
+            <strong role="status">{{visible.length}} visibles · {{selected.size}} seleccionados en total</strong>
+            <div class="row">
+              <button class="secondary" [disabled]="busy || !visible.length" (click)="selectVisible()">
+                {{printQuery.trim() ? 'Seleccionar resultados' : 'Seleccionar todos'}}
+              </button>
+              <button class="secondary" [disabled]="busy || !selected.size" (click)="selected.clear()">Limpiar selección</button>
+              <button [disabled]="busy || !selected.size" (click)="generatePdf(pdfDialog)">
+                {{busy ? 'Generando PDF…' : 'Generar PDF (' + selected.size + ')'}}
+              </button>
+            </div>
+          </div>
+          <div class="table-wrap"><table class="print-list">
+            <thead><tr><th>Incluir</th><th>Estudiante</th><th>RUT</th><th>Estado</th></tr></thead>
+            <tbody>
+              @for (item of visible; track item.id) {
+                <tr [class.chosen]="selected.has(item.id)">
+                  <td><input type="checkbox" [id]="'print-' + item.id" [disabled]="busy" [checked]="selected.has(item.id)" (change)="togglePrint(item.id)"></td>
+                  <td><label [for]="'print-' + item.id">{{item.student.name}}</label></td>
+                  <td>{{item.student.rut}}</td><td><span class="pill">{{item.status}}</span></td>
+                </tr>
+              } @empty { <tr><td colspan="4">No hay coincidencias. Revisa el estado o la búsqueda.</td></tr> }
+            </tbody>
+          </table></div>
+        } @else {
+          <p>{{printGrades.length ? 'Selecciona un curso para ver las fichas disponibles.' : 'No hay solicitudes para este año.'}}</p>
+        }
+        <dialog #pdfDialog class="pdf-preview" aria-label="Vista previa de fichas" (close)="clearPreview()">
+          @if (preview; as pdf) {
+            <div class="row">
+              <a [href]="pdf.url" [download]="pdf.filename">Descargar PDF</a>
+              <a [href]="pdf.url" target="_blank" rel="noopener">Abrir en otra pestaña</a>
+              <button class="secondary" (click)="pdfDialog.close()">Cerrar</button>
+            </div>
+            <iframe title="Fichas para imprimir" [src]="pdf.source"></iframe>
+          }
+        </dialog>
+      </section>
     } @else if (tab === 'settings') {
       <section class="card">
         <h2>Configuración de matrículas</h2>

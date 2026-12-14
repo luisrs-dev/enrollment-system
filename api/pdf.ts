@@ -122,10 +122,15 @@ function studentSheet(record: Enrollment, p: Values): Content[] {
   ];
 }
 
-export function makePdf(record: Enrollment) {
-  const content: Content[] = record.students.map((person, index) => ({
-    stack: studentSheet(record, person), pageBreak: index ? 'before' : undefined,
-  }));
+export function makePdf(records: Enrollment[]) {
+  const content: Content[] = [];
+  for (const record of records) {
+    for (const person of record.students) {
+      content.push({
+        stack: studentSheet(record, person), pageBreak: content.length ? 'before' : undefined,
+      });
+    }
+  }
   return printer.createPdfKitDocument({
     pageSize: 'A4', pageMargins: [29, 22, 29, 22],
     defaultStyle: {font: 'Roboto', lineHeight: 1.08}, content,

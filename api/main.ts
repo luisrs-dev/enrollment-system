@@ -318,11 +318,30 @@ class Api {
     const result = this.store.db.prepare('DELETE FROM enrollments WHERE id = ?').run(id);
     if (result.changes === 0) throw new NotFoundException('Solicitud no encontrada.');
   }
+  @Post('enrollments/pdf')
+  @HttpCode(200)
+  printSelection(@Req() req: Request, @Body() body: unknown, @Res() res: Response) {
+    this.store.require(req);
+    const {ids, year, grade, status} = validate(z.object({
+      ids: z.array(z.string().uuid()).min(1).refine(values => new Set(values).size === values.length),
+      year: z.number().int(), grade: z.string().min(1), status: z.enum(statuses).optional(),
+    }), body);
+    const records = ids.map(id => this.store.getEnrollment(id));
+    if (records.some(item => item.year !== year || item.students[0].grade !== grade ||
+      (status && item.status !== status))) {
+      throw new ConflictException('Las solicitudes cambiaron. Actualiza el listado antes de imprimir.');
+    }
+    records.sort((a, b) => a.students[0].name.localeCompare(b.students[0].name, 'es-CL'));
+    this.sendPdf(res, records, 'matriculas-' + year);
+  }
   @Get('enrollments/:id/pdf')
   pdf(@Req() req: Request, @Param('id') id: string, @Res() res: Response) {
     this.store.require(req);
-    const document = makePdf(this.store.getEnrollment(id));
-    res.type('application/pdf').attachment('matricula-' + id + '.pdf');
+    this.sendPdf(res, [this.store.getEnrollment(id)], 'matricula-' + id);
+  }
+  private sendPdf(res: Response, records: Enrollment[], filename: string) {
+    const document = makePdf(records);
+    res.type('application/pdf').attachment(filename + '.pdf');
     document.on('error', () => res.destroy());
     document.pipe(res);
     document.end();

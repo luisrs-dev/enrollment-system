@@ -1,5 +1,5 @@
 import {Component, inject, input, OnInit} from '@angular/core';
-import {bootstrapApplication} from '@angular/platform-browser';
+import {bootstrapApplication, DomSanitizer, SafeResourceUrl} from '@angular/platform-browser';
 import {FormsModule} from '@angular/forms';
 import {provideHttpClient, HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {DatePipe} from '@angular/common';
@@ -238,12 +238,76 @@ class Dashboard implements OnInit {
   query = '';
   filter: Status | '' = '';
   grade = '';
-  tab: 'enrollments' | 'users' | 'settings' = 'enrollments';
+  tab: 'enrollments' | 'printing' | 'users' | 'settings' = 'enrollments';
   readonly yearLimits = enrollmentYearLimits;
   enrollmentYear: number | null = null;
   busy = false;
   error = '';
   feedback = '';
+  printYear = 0;
+  printGrade = '';
+  printStatus: Status | '' = 'Matriculada';
+  printQuery = '';
+  selected = new Set<string>();
+  preview?: {url: string; source: SafeResourceUrl; filename: string};
+  private sanitizer = inject(DomSanitizer);
+
+  get printYears() {
+    return [...new Set([this.printYear, ...this.items.map(item => item.year), ...(this.enrollmentYear ? [this.enrollmentYear] : [])])]
+      .sort((a, b) => b - a);
+  }
+  get printGrades() {
+    return [...new Set(this.items.filter(item => item.year === this.printYear).map(item => item.student.grade))]
+      .sort((a, b) => a.localeCompare(b, 'es-CL', {numeric: true}));
+  }
+  get courseItems() {
+    return this.items.filter(item => item.year === this.printYear && item.student.grade === this.printGrade &&
+      (!this.printStatus || item.status === this.printStatus))
+      .sort((a, b) => a.student.name.localeCompare(b.student.name, 'es-CL'));
+  }
+  get printRows() {
+    const query = this.printQuery.trim().toLowerCase();
+    const rut = query.replace(/[.\s-]/g, '');
+    return this.courseItems.filter(({student}) => student.name.toLowerCase().includes(query) ||
+      (rut && rutCharacters(student.rut).includes(rut.toUpperCase())));
+  }
+  resetPrint() {
+    this.selected.clear();
+    this.printQuery = '';
+    this.error = '';
+  }
+  togglePrint(id: string) {
+    if (this.selected.has(id)) this.selected.delete(id);
+    else this.selected.add(id);
+  }
+  selectVisible() {
+    for (const item of this.printRows) this.selected.add(item.id);
+  }
+  clearPreview() {
+    if (this.preview) URL.revokeObjectURL(this.preview.url);
+    this.preview = undefined;
+  }
+  ngOnDestroy() { this.clearPreview(); }
+  async generatePdf(dialog: HTMLDialogElement) {
+    const course = this.courseItems;
+    const chosen = course.filter(item => this.selected.has(item.id));
+    if (!chosen.length) return;
+    await this.run(async () => {
+      const file = await firstValueFrom(this.http.post('/api/enrollments/pdf', {
+        ids: chosen.map(item => item.id), year: this.printYear, grade: this.printGrade,
+        status: this.printStatus || undefined,
+      }, {responseType: 'blob'}));
+      if (file.type !== 'application/pdf' || !dialog.isConnected) return;
+      const single = chosen.length === 1;
+      const name = (single ? chosen[0].student.name : this.printGrade).normalize('NFD')
+        .replace(/[\u0300-\u036f°]/g, '').replace(/[^a-zA-Z0-9]+/g, '-');
+      const suffix = single || chosen.length === course.length ? '' : '-' + chosen.length + '-seleccionados';
+      const filename = (single ? 'Matricula_' : 'Matriculas_') + this.printYear + '_' + name + suffix + '.pdf';
+      const url = URL.createObjectURL(file);
+      this.preview = {url, filename, source: this.sanitizer.bypassSecurityTrustResourceUrl(url)};
+      dialog.showModal();
+    });
+  }
   get grades() {
     return [...new Set(this.items.map(item => item.student.grade))].sort(
       (a, b) => a.localeCompare(b, 'es-CL', {numeric: true}));
@@ -269,15 +333,24 @@ class Dashboard implements OnInit {
     this.feedback = '';
     try { await task(); } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 401) await this.router.navigateByUrl('/acceso');
-      else this.error = message(error);
+      else if (error instanceof HttpErrorResponse && error.error instanceof Blob) {
+        this.error = [404, 409].includes(error.status) ? 'El listado cambió. Vuelve a abrir Impresiones para actualizarlo.' : 'No se pudo generar el PDF.';
+      } else this.error = message(error);
     } finally { this.busy = false; }
   }
   async loadItems() { this.items = await firstValueFrom(this.http.get<Summary[]>('/api/enrollments')); }
   async showTab(tab: Dashboard['tab']) {
     await this.run(async () => {
       if (tab === 'users') this.users = await firstValueFrom(this.http.get<User[]>('/api/users'));
-      if (tab === 'settings') {
+      if (tab === 'settings' || tab === 'printing') {
         this.enrollmentYear = (await firstValueFrom(this.http.get<{year: number}>('/api/settings/enrollment-year'))).year;
+      }
+      if (tab === 'printing') {
+        await this.loadItems();
+        this.printYear = this.enrollmentYear!;
+        this.printGrade = '';
+        this.printStatus = 'Matriculada';
+        this.resetPrint();
       }
       this.tab = tab;
       this.detail = undefined;
