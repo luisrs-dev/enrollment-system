@@ -19,7 +19,7 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
 function validRut(value: string) {
   if (!/^[0-9Kk.\s-]+$/.test(value)) return false;
   const rut = rutCharacters(value);
-  if (!/^\d{1,8}[\dK]$/.test(rut) || Number(rut.slice(0, -1)) === 0) return false;
+  if (!/^\d{1,9}[\dK]$/.test(rut) || Number(rut.slice(0, -1)) === 0) return false;
   const sum = [...rut.slice(0, -1)].reverse().reduce((total, digit, i) => total + Number(digit) * (2 + i % 6), 0);
   return rut.at(-1) === '0123456789K'[(11 - sum % 11) % 11];
 }

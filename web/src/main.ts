@@ -81,7 +81,7 @@ class FieldsComponent {
   maskRut(event: Event, key: string) {
     const control = event.target as HTMLInputElement;
     const beforeCaret = rutCharacters(control.value.slice(0, control.selectionStart ?? control.value.length)).length;
-    const clean = rutCharacters(control.value).replace(/K(?=.)/g, '').slice(0, 9);
+    const clean = rutCharacters(control.value).replace(/K(?=.)/g, '').slice(0, 10);
     const formatted = formatRut(clean);
     if (formatted !== control.value) {
       control.value = formatted;
