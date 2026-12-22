@@ -22,31 +22,35 @@ import {certificateReasons, CertificateStudent, formatRut} from '../../shared/en
     <h1>Certificado de alumno regular</h1>
     @if (!students.length) {
       <form (ngSubmit)="login()">
-        <label>RUT del apoderado titular
+        <label>RUT del alumno
           <input name="rut" [(ngModel)]="rut" (blur)="format()" placeholder="12.345.678-5" maxlength="16" required>
         </label>
         <label>Clave de 6 números
-          <small>Escribe los últimos 6 números de tu RUT antes del guion. Para 12.345.678-5, la clave es 345678.</small>
+          <small>Escribe los últimos 6 números del RUT del alumno antes del guion. Para 12.345.678-5, la clave es 345678.</small>
           <input name="pin" [(ngModel)]="pin" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" required>
         </label>
         <button [disabled]="busy">{{busy ? 'Consultando…' : 'Ingresar'}}</button>
       </form>
     } @else {
       <section>
-        <label>Estudiante
-          <select [(ngModel)]="selected">
-            @for (s of students; track s.id) {
-              <option [value]="s.id">{{s.name}} · {{s.grade}} · {{s.year}}</option>
-            }
-          </select>
-        </label>
+        @if (students.length === 1) {
+          <div><strong>{{students[0].name}}</strong><br>{{students[0].grade}} · Año escolar {{students[0].year}}</div>
+        } @else {
+          <label>Matrícula
+            <select [(ngModel)]="selected">
+              @for (s of students; track s.id) {
+                <option [value]="s.id">{{s.name}} · {{s.grade}} · {{s.year}}</option>
+              }
+            </select>
+          </label>
+        }
         <label>¿Para qué necesitas el certificado?
           <select [(ngModel)]="reason">
             @for (item of reasons; track item) { <option>{{item}}</option> }
           </select>
         </label>
         <button (click)="download()" [disabled]="busy">{{busy ? 'Generando…' : 'Descargar PDF'}}</button>
-        <button class="exit" (click)="logout()" [disabled]="busy">Salir</button>
+        <button class="exit" (click)="logout()" [disabled]="busy">Salir o consultar otro alumno</button>
       </section>
     }
     @if (error) { <p class="error" role="alert">{{error}}</p> }

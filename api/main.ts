@@ -229,7 +229,7 @@ class Api {
     const rows = this.store.db.prepare(`
       SELECT id, json_extract(application, '$.students[0]') AS student
       FROM enrollments WHERE status = 'Matriculada' AND json_extract(application, '$.year') = ?
-      AND upper(replace(replace(json_extract(application, '$.primaryGuardian.rut'), '.', ''), '-', '')) = ?
+      AND upper(replace(replace(json_extract(application, '$.students[0].rut'), '.', ''), '-', '')) = ?
     `).all(year, rut);
     if (!rows.length) throw denied;
     if (!input.id) {
