@@ -19,7 +19,7 @@ import {certificateReasons, CertificateStudent, formatRut} from '../../shared/en
   template:`
   <main class="shell narrow card">
     <p class="intro">Escuela Francisco Urrutia Urrutia</p>
-    <h1>Certificado de alumno regular</h1>
+    <h1>{{!students.length ? 'Certificados escolares' : students[0].regular ? 'Certificado de alumno regular' : 'Comprobante de matrícula'}}</h1>
     @if (!students.length) {
       <form (ngSubmit)="login()">
         <label>RUT del apoderado titular
@@ -40,12 +40,12 @@ import {certificateReasons, CertificateStudent, formatRut} from '../../shared/en
             }
           </select>
         </label>
-        <label>¿Para qué necesitas el certificado?
+        <label>¿Para qué necesitas el documento?
           <select [(ngModel)]="reason">
             @for (item of reasons; track item) { <option>{{item}}</option> }
           </select>
         </label>
-        <button (click)="download()" [disabled]="busy">{{busy ? 'Generando…' : 'Descargar certificado PDF'}}</button>
+        <button (click)="download()" [disabled]="busy">{{busy ? 'Generando…' : 'Descargar PDF'}}</button>
         <button class="exit" (click)="logout()" [disabled]="busy">Salir</button>
       </section>
     }
@@ -89,7 +89,8 @@ export class Certificates {
         {rut:this.rut,pin:this.pin,id:this.selected,reason:this.reason}, {responseType:'blob'}));
       const link = document.createElement('a');
       link.href = URL.createObjectURL(pdf);
-      link.download = 'certificado-alumno-regular.pdf';
+      const {regular, year} = this.students[0];
+      link.download = (regular ? 'certificado-alumno-regular-' : 'comprobante-matricula-') + year + '.pdf';
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     } catch {

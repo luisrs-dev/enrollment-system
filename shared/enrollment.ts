@@ -128,4 +128,4 @@ export function formatRut(value: string) {
 }
 
 export const certificateReasons = ['Fines generales', 'Asignación familiar y subsidios', 'Becas y beneficios', 'Transporte escolar'] as const;
-export interface CertificateStudent { id: string; name: string; grade: string; year: number }
+export interface CertificateStudent { id: string; name: string; grade: string; year: number; regular: boolean }

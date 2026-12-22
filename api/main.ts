@@ -223,7 +223,8 @@ class Api {
     const rut = rutCharacters(input.rut);
     const denied = new UnauthorizedException('Revisa el RUT y la clave. Si están correctos, consulta tu matrícula con la escuela.');
     if (!validRut(rut) || !/^\d{6}$/.test(input.pin) || rut.slice(-7, -1) !== input.pin) throw denied;
-    const year = Number(localDate().slice(0, 4));
+    const year = this.store.getEnrollmentYear();
+    const regular = year === Number(localDate().slice(0, 4));
     const rows = this.store.db.prepare(`
       SELECT id, json_extract(application, '$.students[0]') AS student
       FROM enrollments WHERE status = 'Matriculada' AND json_extract(application, '$.year') = ?
@@ -233,14 +234,14 @@ class Api {
     if (!input.id) {
       res.json(rows.map(row => {
         const {name, grade} = JSON.parse(String(row.student));
-        return {id: row.id, name, grade, year};
+        return {id: row.id, name, grade, year, regular};
       }));
       return;
     }
     const row = rows.find(entry => entry.id === input.id);
     if (!row) throw denied;
     const folio = year + '-' + randomBytes(6).toString('hex').toUpperCase();
-    const document = makeCertificate(JSON.parse(String(row.student)), year, input.reason, folio);
+    const document = makeCertificate(JSON.parse(String(row.student)), year, input.reason, folio, regular);
     res.type('application/pdf').attachment('certificado-' + folio + '.pdf');
     document.on('error', () => res.destroy());
     document.pipe(res);
