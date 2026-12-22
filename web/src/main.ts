@@ -483,7 +483,7 @@ class Dashboard implements OnInit {
 class App {}
 void bootstrapApplication(App, {providers: [provideHttpClient(), provideRouter([
   {path: '', component: EnrollmentForm},
-  {path: 'certificados', component: Certificates},
+  {path: 'certificados', title: 'Certificado de alumno regular', component: Certificates},
   {path: 'acceso', component: Login},
   {path: 'administracion', component: Dashboard},
   {path: '**', redirectTo: ''},

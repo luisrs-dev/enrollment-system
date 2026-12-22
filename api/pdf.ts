@@ -137,11 +137,9 @@ export function makePdf(records: Enrollment[]) {
   });
 }
 
-export function makeCertificate(student: Values, year: number, reason: string, folio: string, regular: boolean) {
-  const title = regular ? 'Certificado de alumno regular' : 'Comprobante de matrícula';
-  const statement = regular
-    ? 'El estudiante individualizado es alumno regular de este establecimiento durante el año escolar '
-    : 'El establecimiento confirmó la matrícula del estudiante para el año escolar ';
+export function makeCertificate(student: Values, year: number, reason: string, folio: string) {
+  const title = 'Certificado de alumno regular';
+  const statement = 'El estudiante individualizado es alumno regular de este establecimiento para el año escolar ';
   const school = 'Escuela Francisco Urrutia Urrutia';
   const director = 'Jaime Antonio Contreras Araya';
   const issued = new Intl.DateTimeFormat('es-CL', {dateStyle: 'long', timeZone: 'America/Santiago'}).format(new Date());
@@ -163,9 +161,9 @@ export function makeCertificate(student: Values, year: number, reason: string, f
       {text:['Quien suscribe, ',{text:director,bold:true},', director de la '+school+' (RBD 3361), establecimiento educacional dependiente del SLEP Los Álamos, ubicado en La Quinta, comuna de Longaví, certifica que:']},
       rule,
       {columns:[field('Nombre del estudiante',student.name),field('RUT',student.rut)],columnGap:20},
-      {columns:[field('Curso',student.grade),field('Estado',regular ? 'Alumno regular' : 'Matrícula confirmada')],columnGap:20,margin:[0,14,0,0]},
+      {columns:[field('Curso',student.grade),field('Estado','Alumno regular')],columnGap:20,margin:[0,14,0,0]},
       rule,
-      {text:[statement+year+'. Se extiende el presente documento a petición de su apoderado para el siguiente propósito: ',{text:reason+'.',bold:true}]},
+      {text:[statement+year+'. Se extiende el presente certificado a petición de su apoderado para el siguiente propósito: ',{text:reason+'.',bold:true}]},
       {margin:[0,80,0,0],columns:[
         field('Lugar y fecha de emisión','La Quinta, Longaví, '+issued),
         {alignment:'center',stack:[{canvas:[{type:'line',x1:10,y1:0,x2:220,y2:0,lineWidth:0.6,lineColor:muted}]},

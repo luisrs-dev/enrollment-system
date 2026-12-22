@@ -32,6 +32,6 @@ El formato toma como referencia las capturas de la escuela. La primera página r
 
 ## Portal de certificados
 
-La ruta `/certificados` consulta matrículas en estado Matriculada del año configurado en Administración. Si coincide con el año actual en Chile, genera un certificado de alumno regular. Para otros años genera un comprobante de matrícula. Solo utiliza el RUT del apoderado titular y los seis números anteriores al guion, conservando los ceros. Para probar con datos ficticios usa `ENABLE_RUT_CERTIFICATES=true pnpm start`.
+La ruta `/certificados` consulta matrículas en estado Matriculada del año configurado en Administración. Siempre genera un certificado de alumno regular para ese año escolar. Solo utiliza el RUT del apoderado titular y los seis números anteriores al guion, conservando los ceros. Para probar con datos ficticios usa `ENABLE_RUT_CERTIFICATES=true pnpm start`.
 
-La API queda deshabilitada por defecto. Quien conozca el RUT puede deducir la clave y consultar nombres, cursos y RUT de estudiantes. Antes de abrir el portal a familias se recomienda sustituir la clave por un PIN independiente. El PDF incluye un folio aleatorio sin registro de verificación y espacio para firma manual. Confirma los datos del establecimiento y del director en `api/pdf.ts` antes de emitir documentos.
+La API queda deshabilitada por defecto. Quien conozca el RUT puede deducir la clave y consultar nombres, cursos y RUT de estudiantes. Antes de abrir el portal a familias se recomienda sustituir la clave por un PIN independiente. El PDF incluye un folio numérico correlativo por emisión (desde 000001, sin reinicio anual) y espacio para firma manual. Confirma los datos del establecimiento y del director en `api/pdf.ts` antes de emitir documentos.

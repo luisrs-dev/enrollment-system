@@ -115,6 +115,8 @@ class Store {
       CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT, email TEXT UNIQUE, role TEXT, active INTEGER, password TEXT);
       CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id), expires INTEGER);
       CREATE TABLE IF NOT EXISTS enrollment_settings (id INTEGER PRIMARY KEY CHECK(id = 1), year INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS certificate_counter (id INTEGER PRIMARY KEY CHECK(id = 1), last_folio INTEGER NOT NULL);
+      INSERT OR IGNORE INTO certificate_counter VALUES (1, 0);
       CREATE TABLE IF NOT EXISTS enrollments (id TEXT PRIMARY KEY, submitted_at TEXT, enrollment_date TEXT, status TEXT, application TEXT);
     `);
     this.db.prepare('INSERT OR IGNORE INTO enrollment_settings VALUES (1, ?)').run(defaultEnrollmentYear);
@@ -224,7 +226,6 @@ class Api {
     const denied = new UnauthorizedException('Revisa el RUT y la clave. Si están correctos, consulta tu matrícula con la escuela.');
     if (!validRut(rut) || !/^\d{6}$/.test(input.pin) || rut.slice(-7, -1) !== input.pin) throw denied;
     const year = this.store.getEnrollmentYear();
-    const regular = year === Number(localDate().slice(0, 4));
     const rows = this.store.db.prepare(`
       SELECT id, json_extract(application, '$.students[0]') AS student
       FROM enrollments WHERE status = 'Matriculada' AND json_extract(application, '$.year') = ?
@@ -234,14 +235,17 @@ class Api {
     if (!input.id) {
       res.json(rows.map(row => {
         const {name, grade} = JSON.parse(String(row.student));
-        return {id: row.id, name, grade, year, regular};
+        return {id: row.id, name, grade, year};
       }));
       return;
     }
     const row = rows.find(entry => entry.id === input.id);
     if (!row) throw denied;
-    const folio = year + '-' + randomBytes(6).toString('hex').toUpperCase();
-    const document = makeCertificate(JSON.parse(String(row.student)), year, input.reason, folio, regular);
+    const counter = this.store.db.prepare(
+      'UPDATE certificate_counter SET last_folio = last_folio + 1 WHERE id = 1 RETURNING last_folio',
+    ).get()!;
+    const folio = String(counter.last_folio).padStart(6, '0');
+    const document = makeCertificate(JSON.parse(String(row.student)), year, input.reason, folio);
     res.type('application/pdf').attachment('certificado-' + folio + '.pdf');
     document.on('error', () => res.destroy());
     document.pipe(res);
