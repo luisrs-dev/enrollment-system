@@ -126,3 +126,6 @@ export function formatRut(value: string) {
   if (clean.length < 2) return clean;
   return clean.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '-' + clean.slice(-1);
 }
+
+export const certificateReasons = ['Fines generales', 'Asignación familiar y subsidios', 'Becas y beneficios', 'Transporte escolar'] as const;
+export interface CertificateStudent { id: string; name: string; grade: string; year: number }

@@ -1,3 +1,4 @@
+import {Certificates} from './certificates';
 import {Component, inject, input, OnInit} from '@angular/core';
 import {bootstrapApplication, DomSanitizer, SafeResourceUrl} from '@angular/platform-browser';
 import {FormsModule} from '@angular/forms';
@@ -482,6 +483,7 @@ class Dashboard implements OnInit {
 class App {}
 void bootstrapApplication(App, {providers: [provideHttpClient(), provideRouter([
   {path: '', component: EnrollmentForm},
+  {path: 'certificados', component: Certificates},
   {path: 'acceso', component: Login},
   {path: 'administracion', component: Dashboard},
   {path: '**', redirectTo: ''},

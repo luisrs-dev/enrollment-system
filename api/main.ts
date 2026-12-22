@@ -8,8 +8,8 @@ import {resolve} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {Request, Response} from 'express';
 import {z} from 'zod';
-import {Application, benefits, caregiver, defaultEnrollmentYear, Enrollment, enrollmentYearLimits, family, Field, formatRut, guardian, health, housing, meal, Role, rutCharacters, statuses, student, User, Values} from '../shared/enrollment';
-import {makePdf} from './pdf';
+import {certificateReasons, Application, benefits, caregiver, defaultEnrollmentYear, Enrollment, enrollmentYearLimits, family, Field, formatRut, guardian, health, housing, meal, Role, rutCharacters, statuses, student, User, Values} from '../shared/enrollment';
+import {makeCertificate, makePdf} from './pdf';
 
 const localDate = () => new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Santiago'}).format(new Date());
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
@@ -202,6 +202,51 @@ class Store {
 @Controller('api')
 class Api {
   private readonly loginAttempts = new Map<string, {count: number; until: number}>();
+  private readonly certificateAttempts = new Map<string, {count: number; until: number}>();
+
+  @Post('certificates')
+  @HttpCode(200)
+  certificates(@Body() body: unknown, @Req() req: Request, @Res() res: Response) {
+    if (process.env.ENABLE_RUT_CERTIFICATES !== 'true') {
+      throw new ForbiddenException('La escuela aún no ha habilitado la descarga de certificados.');
+    }
+    const now = Date.now();
+    const key = req.ip || 'unknown';
+    for (const [ip, entry] of this.certificateAttempts) if (entry.until <= now) this.certificateAttempts.delete(ip);
+    const attempt = this.certificateAttempts.get(key) ?? {count: 0, until: now + 300_000};
+    if (++attempt.count > 40) throw new ForbiddenException('Espera cinco minutos y vuelve a intentar.');
+    this.certificateAttempts.set(key, attempt);
+    const input = validate(z.object({
+      rut: z.string().max(16), pin: z.string().max(6),
+      id: z.string().uuid().optional(), reason: z.enum(certificateReasons).default('Fines generales'),
+    }), body);
+    const rut = rutCharacters(input.rut);
+    const denied = new UnauthorizedException('Revisa el RUT y la clave. Si están correctos, consulta tu matrícula con la escuela.');
+    if (!validRut(rut) || !/^\d{6}$/.test(input.pin) || rut.slice(-7, -1) !== input.pin) throw denied;
+    const year = Number(localDate().slice(0, 4));
+    const rows = this.store.db.prepare(`
+      SELECT id, json_extract(application, '$.students[0]') AS student
+      FROM enrollments WHERE status = 'Matriculada' AND json_extract(application, '$.year') = ?
+      AND upper(replace(replace(json_extract(application, '$.primaryGuardian.rut'), '.', ''), '-', '')) = ?
+    `).all(year, rut);
+    if (!rows.length) throw denied;
+    if (!input.id) {
+      res.json(rows.map(row => {
+        const {name, grade} = JSON.parse(String(row.student));
+        return {id: row.id, name, grade, year};
+      }));
+      return;
+    }
+    const row = rows.find(entry => entry.id === input.id);
+    if (!row) throw denied;
+    const folio = year + '-' + randomBytes(6).toString('hex').toUpperCase();
+    const document = makeCertificate(JSON.parse(String(row.student)), year, input.reason, folio);
+    res.type('application/pdf').attachment('certificado-' + folio + '.pdf');
+    document.on('error', () => res.destroy());
+    document.pipe(res);
+    document.end();
+  }
+
   constructor(private readonly store: Store) {}
   @Post('login')
   @HttpCode(200)

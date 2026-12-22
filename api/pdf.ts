@@ -136,3 +136,37 @@ export function makePdf(records: Enrollment[]) {
     defaultStyle: {font: 'Roboto', lineHeight: 1.08}, content,
   });
 }
+
+export function makeCertificate(student: Values, year: number, reason: string, folio: string) {
+  const school = 'Escuela Francisco Urrutia Urrutia';
+  const director = 'Jaime Antonio Contreras Araya';
+  const issued = new Intl.DateTimeFormat('es-CL', {dateStyle: 'long', timeZone: 'America/Santiago'}).format(new Date());
+  const rule: Content = {canvas: [{type:'line', x1:0, y1:0, x2:495, y2:0, lineWidth:1, lineColor:'#BDD4D0'}], margin:[0,18,0,18]};
+  const field = (label: string, value: string) => ({stack:[text(label,10,false,muted), text(value,13,true)]});
+  return printer.createPdfKitDocument({
+    pageSize:'A4', pageMargins:[50,55,50,45],
+    defaultStyle:{font:'Roboto', color:ink, fontSize:12, lineHeight:1.35},
+    content:[
+      {columns:[
+        ...(existsSync(logo) ? [{image:logo, fit:[48,52] as [number,number], width:58}] : []),
+        {stack:[text(school,15,true,teal),text('RBD 3361 · Sector La Quinta, comuna de Longaví',10),
+          text('Servicio Local de Educación Pública Los Álamos',10)]},
+        {...text('Folio N° '+folio,9,false,muted),width:130,alignment:'right'}
+      ]},
+      rule,
+      {...text('Certificado de alumno regular',23,true),alignment:'center'},
+      {...text('Año escolar '+year,14,true,teal),alignment:'center',margin:[0,2,0,26]},
+      {text:['Quien suscribe, ',{text:director,bold:true},', director de la '+school+' (RBD 3361), establecimiento educacional dependiente del SLEP Los Álamos, ubicado en La Quinta, comuna de Longaví, certifica que:']},
+      rule,
+      {columns:[field('Nombre del estudiante',student.name),field('RUT',student.rut)],columnGap:20},
+      {columns:[field('Curso',student.grade),field('Matrícula vigente','Alumno regular')],columnGap:20,margin:[0,14,0,0]},
+      rule,
+      {text:['El estudiante individualizado es alumno regular de este establecimiento durante el año escolar '+year+'. Se extiende el presente certificado a petición de su apoderado para el siguiente propósito: ',{text:reason+'.',bold:true}]},
+      {margin:[0,80,0,0],columns:[
+        field('Lugar y fecha de emisión','La Quinta, Longaví, '+issued),
+        {alignment:'center',stack:[{canvas:[{type:'line',x1:10,y1:0,x2:220,y2:0,lineWidth:0.6,lineColor:muted}]},
+          {...text(director,11,true),margin:[0,6,0,0]},text('Director · '+school,9,false,muted)]}
+      ]}
+    ]
+  });
+}

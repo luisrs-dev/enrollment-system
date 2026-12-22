@@ -29,3 +29,9 @@ Para trabajar con recarga del frontend, ejecuta `pnpm dev:api` con las variables
 ## Planilla
 
 El formato toma como referencia las capturas de la escuela. La primera página reúne los datos de la persona responsable, la familia, la vivienda y los estudiantes. La segunda sección, que comienza en otra página, incluye salud, JUNAEB y los espacios de firma. Las tablas pueden ocupar páginas adicionales cuando se ingresan antecedentes largos. Cada PDF corresponde a un estudiante.
+
+## Portal de certificados
+
+La ruta `/certificados` consulta matrículas en estado Matriculada del año calendario actual en Chile, aunque el formulario de admisión ya esté configurado para el año siguiente. Solo utiliza el RUT del apoderado titular y los seis números anteriores al guion, conservando los ceros. Para probar con datos ficticios usa `ENABLE_RUT_CERTIFICATES=true pnpm start`.
+
+La API queda deshabilitada por defecto. Quien conozca el RUT puede deducir la clave y consultar nombres, cursos y RUT de estudiantes. Antes de abrir el portal a familias se recomienda sustituir la clave por un PIN independiente. El PDF incluye un folio aleatorio sin registro de verificación y espacio para firma manual. Confirma los datos del establecimiento y del director en `api/pdf.ts` antes de emitir documentos.
